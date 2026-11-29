@@ -4289,9 +4289,105 @@ SEMANTIC_TESTS_B1 = {                                                           
 }
 VERSION_PINS_W2A["execution_v7"] = {**VERSION_PINS_W2A["execution_v6"],                 # HDR-2 OD-C-7 (b1): exactly _maybe_submit_exit moves
                                     'execution/service.py::ExecutionService._maybe_submit_exit': '1d8466f93c8613f2f9b05ecff0f11ddff094265ae887dc3dcaf3284aa98a22f6'}
+BASE_HDR4A = '1fe63dd08e2a2c7b1092858efd9395a93951d236'                                  # main: HDR-2 (b1) merged (its merge commit, tree cdd1627d); the HDR-4a base
+NEW_HDR4A = {'history_store/__init__.py', 'history_store/archive.py', 'history_store/builds.py', 'history_store/calendar_port.py', 'history_store/ingest.py',
+             'history_store/store.py', 'history_store/validate.py', 'tests/test_history_store_core.py', 'tests/test_history_store_freeze.py'}   # HDR-4a: the history store core and its two tests
+EDITED_HDR4A = {'.github/ci/pytest_groups.json', 'tests/freeze_ledger.py', 'tests/test_bot_activity_68.py', 'tests/test_chart_empty_state_611fix.py',
+                'tests/test_decision_flow_610c.py', 'tests/test_engine_health_610d.py', 'tests/test_evidence_gate_541.py', 'tests/test_evidence_refresh_542.py',
+                'tests/test_forward_paper_610a.py', 'tests/test_i1_freeze.py', 'tests/test_market_intel_70.py', 'tests/test_market_intel_collector_73.py',
+                'tests/test_market_intel_quality_74.py', 'tests/test_market_intel_schema_v2_731.py', 'tests/test_market_intel_sources_72.py',
+                'tests/test_market_intel_store_71.py', 'tests/test_market_scan_75.py', 'tests/test_robinhood_portfolio_69.py', 'tests/test_runtime_reliability_ops.py',
+                'tests/test_sip_eval_78b1.py', 'tests/test_strategy_validation_62.py', 'tests/test_swing_pullback_78.py', 'tests/test_unified_exposure_gate_691.py',
+                'tests/test_wave1_safety_remediation.py', 'tests/test_wave2_pra.py', 'tests/test_wave2_pra_accounting.py', 'tests/test_wave2_prb.py',
+                'tests/test_wave2_prc.py'}   # the CI entry, this block, and the older freeze tests' unions, new-file terms, undo chains and live count
+SEMANTIC_HDR4A: dict = {}                                                                  # HDR-4a: no existing production file changes
+NEW_LEDGER_HDR4A: set = set()                                                              # no new registration
+_B1_HDR4A = lambda rel, i, old, new: (UNDO_B1[rel][i][1], UNDO_B1[rel][i][1].replace(old, new, 1))   # noqa: E731 - (b1)'s in-place edit of rel, extended by HDR-4a
+_CH_HDR4A = ('FL.undo_b1(rel, now_text(rel))', 'FL.undo_b1(rel, FL.undo_hdr4a(rel, now_text(rel)))')        # an undo chain: HDR-4a's edits undone innermost
+_AC_HDR4A = ('FL.undo_b1("tests/test_forward_paper_610a.py", (ROOT / "tests" / "test_forward_paper_610a.py").read_text(encoding="utf-8"))',
+             'FL.undo_b1("tests/test_forward_paper_610a.py", FL.undo_hdr4a("tests/test_forward_paper_610a.py", (ROOT / "tests" / "test_forward_paper_610a.py").read_text(encoding="utf-8")))')
+_E_HDR4A = ' - FL.NEW_MDA - FL.NEW_MDB - FL.NEW_I1 - FL.NEW_EXEC1 - FL.NEW_B1 - FL.NEW_HDR4A)'   # the tail of HDR-4a's edited-file term in the Wave 2 unions
+UNDO_HDR4A = {                                                                             # HDR-4a's in-place edits of older test files: (BASE_HDR4A, HDR-4a)
+    'tests/test_bot_activity_68.py': [
+        _B1_HDR4A('tests/test_bot_activity_68.py', 0, 'FL.NEW_B1, {"unexpected_new"', 'FL.NEW_B1 | FL.NEW_HDR4A, {"unexpected_new"'),
+        _B1_HDR4A('tests/test_bot_activity_68.py', 1, 'FL.NEW_B1) - new)}', 'FL.NEW_B1 | FL.NEW_HDR4A) - new)}'),
+    ],
+    'tests/test_i1_freeze.py': [
+        (UNDO_B1['tests/test_i1_freeze.py'][0][1],
+         UNDO_B1['tests/test_i1_freeze.py'][0][1].replace(' | FL.NEW_B1 if ', ' | FL.NEW_B1 | FL.NEW_HDR4A if ', 1) + ", + HDR4A's two"),
+    ],
+    'tests/test_strategy_validation_62.py': [
+        _B1_HDR4A('tests/test_strategy_validation_62.py', 0, 'NEW_B1, unchanged', 'NEW_B1, NEW_HDR4A, unchanged'),
+        _B1_HDR4A('tests/test_strategy_validation_62.py', 1, ' | NEW_B1', ' | NEW_B1 | NEW_HDR4A'),
+        _B1_HDR4A('tests/test_strategy_validation_62.py', 2, ' - NEW_B1)', ' - NEW_B1 - NEW_HDR4A)'),
+    ],
+    'tests/test_wave2_pra.py': [
+        _B1_HDR4A('tests/test_wave2_pra.py', 0, 'FL.NEW_B1, FL.EDITED_W2A', 'FL.NEW_B1 | FL.NEW_HDR4A, FL.EDITED_W2A'),
+        _B1_HDR4A('tests/test_wave2_pra.py', 1, ' - FL.NEW_EXEC1 - FL.NEW_B1)', ' - FL.NEW_EXEC1 - FL.NEW_B1) | (FL.EDITED_HDR4A - FL.NEW_W2A - FL.NEW_W2B'
+                  ' - FL.NEW_W2C - FL.NEW_EX06 - FL.NEW_XSS01 - FL.NEW_PANEL - FL.NEW_J04 - FL.NEW_GATE - FL.NEW_REC' + _E_HDR4A),
+        _B1_HDR4A('tests/test_wave2_pra.py', 2, *_CH_HDR4A),
+    ],
+    'tests/test_wave2_pra_accounting.py': [
+        _B1_HDR4A('tests/test_wave2_pra_accounting.py', 0, *_AC_HDR4A),
+    ],
+    'tests/test_wave2_prb.py': [
+        _B1_HDR4A('tests/test_wave2_prb.py', 0, 'FL.NEW_B1, FL.EDITED_W2B', 'FL.NEW_B1 | FL.NEW_HDR4A, FL.EDITED_W2B'),
+        _B1_HDR4A('tests/test_wave2_prb.py', 1, ' - FL.NEW_EXEC1 - FL.NEW_B1)', ' - FL.NEW_EXEC1 - FL.NEW_B1) | (FL.EDITED_HDR4A - FL.NEW_W2B - FL.NEW_W2C'
+                  ' - FL.NEW_EX06 - FL.NEW_XSS01 - FL.NEW_PANEL - FL.NEW_J04 - FL.NEW_GATE - FL.NEW_REC' + _E_HDR4A),
+        _B1_HDR4A('tests/test_wave2_prb.py', 2, *_CH_HDR4A),
+        _B1_HDR4A('tests/test_wave2_prb.py', 3, *_CH_HDR4A),
+    ],
+    'tests/test_wave2_prc.py': [
+        _B1_HDR4A('tests/test_wave2_prc.py', 0, 'FL.NEW_B1 else', 'FL.NEW_B1 | FL.NEW_HDR4A else'),
+        _B1_HDR4A('tests/test_wave2_prc.py', 1, *_CH_HDR4A),
+        _B1_HDR4A('tests/test_wave2_prc.py', 2, *_CH_HDR4A),
+    ],
+    **{rel: [('FL.NEW_I1 | FL.EDITED_I1 | FL.NEW_EXEC1 | FL.EDITED_EXEC1 | FL.NEW_B1 | FL.EDITED_B1',
+              'FL.NEW_I1 | FL.EDITED_I1 | FL.NEW_EXEC1 | FL.EDITED_EXEC1 | FL.NEW_B1 | FL.EDITED_B1 | FL.NEW_HDR4A | FL.EDITED_HDR4A')] for rel in (
+        'tests/test_chart_empty_state_611fix.py', 'tests/test_decision_flow_610c.py', 'tests/test_engine_health_610d.py', 'tests/test_evidence_gate_541.py',
+        'tests/test_evidence_refresh_542.py', 'tests/test_forward_paper_610a.py', 'tests/test_market_intel_70.py', 'tests/test_market_intel_collector_73.py',
+        'tests/test_market_intel_quality_74.py', 'tests/test_market_intel_schema_v2_731.py', 'tests/test_market_intel_sources_72.py', 'tests/test_market_intel_store_71.py',
+        'tests/test_market_scan_75.py', 'tests/test_robinhood_portfolio_69.py', 'tests/test_runtime_reliability_ops.py', 'tests/test_sip_eval_78b1.py',
+        'tests/test_swing_pullback_78.py', 'tests/test_unified_exposure_gate_691.py', 'tests/test_wave1_safety_remediation.py')},
+}
+SEMANTIC_TESTS_HDR4A = {                                                                   # HDR-4a: every changed test function -> its reason
+    'tests/test_wave2_prc.py::test_TW01C_execution_v3_moves_exactly_the_two_changed_version_blocks': "HDR4A-F01 the files new since 875bc06d that hold no listed block now include HDR-4a's new files (NEW_HDR4A); the two moves are checked as before",
+    'tests/test_strategy_validation_62.py::=NEW_62': "HDR4A-F02 NEW_62, the set of every file added after main 9fae08b that the earlier freeze tests import, gains NEW_HDR4A (the history store core and its two tests) and its import",
+    'tests/test_strategy_validation_62.py::test_F01_main_plus_only_the_stage_62_files_and_exact_edits': "HDR4A-F03 HDR-4a's new files are subtracted from the no-new-execution-file check like (b1)'s; none is an execution file, so the check is otherwise unchanged",
+    'tests/test_bot_activity_68.py::test_F01_every_change_since_main_is_a_new_file_or_an_exact_ledger_entry': "HDR4A-F04 the new-file union admits NEW_HDR4A (history_store/ and its two test files); the registered-file rule is unchanged",
+    'tests/test_wave2_pra.py::test_F01_the_change_set_is_exactly_the_declared_files_and_no_strategy_risk_broker_or_market_data_file_changed': "HDR4A-F05 PR A's new / edited unions gain NEW_HDR4A and HDR-4a's edits of files that existed at BASE_W2A (later stages' new files excluded); nothing else changes",
+    'tests/test_wave2_prb.py::test_F01B_the_change_set_is_exactly_the_declared_files_and_no_strategy_risk_broker_or_market_data_file_changed': "HDR4A-F06 PR B's new / edited unions gain NEW_HDR4A and HDR-4a's edits of files that existed at BASE_W2B (later stages' new files excluded); nothing else changes",
+    'tests/test_wave2_pra.py::test_F03_every_bookkeeping_edit_is_pinned_exactly_and_the_ledger_changes_only_the_declared_entries': "HDR4A-U01 the undo chain also undoes HDR-4a's own in-place edits first (undo_hdr4a, innermost, before undo_b1), so PR A's replay still reads main's text byte for byte",
+    'tests/test_wave2_prb.py::test_F02B_every_changed_test_function_is_declared_and_no_order_or_mode_call_was_added': "HDR4A-U02 the undo chain also undoes HDR-4a's own in-place edits first (undo_hdr4a, innermost, before undo_b1) before PR B's declared functions are compared",
+    'tests/test_wave2_prb.py::test_F03B_every_bookkeeping_edit_is_pinned_exactly_and_the_ledger_changes_only_the_declared_entries': "HDR4A-U03 the undo chain also undoes HDR-4a's own in-place edits first (undo_hdr4a, innermost, before undo_b1), so PR B's undo still reads main's text byte for byte",
+    'tests/test_wave2_prc.py::test_F02C_every_changed_test_function_is_declared_and_no_order_or_mode_call_was_added': "HDR4A-U04 the undo chain also undoes HDR-4a's own in-place edits first (undo_hdr4a, innermost, before undo_b1) before PR C's declared functions are compared",
+    'tests/test_wave2_prc.py::test_F03C_every_bookkeeping_edit_is_pinned_exactly_and_the_ledger_changes_only_the_declared_entries': "HDR4A-U05 the undo chain also undoes HDR-4a's own in-place edits first (undo_hdr4a, innermost, before undo_b1), so PR C's undo still reads main's text byte for byte",
+    'tests/test_wave2_pra_accounting.py::test_TA42_downstream_compatibility_capture_keeps_raw_values_and_the_known_consumers_are_unchanged': "HDR4A-U06 test_forward_paper_610a.py is read with HDR-4a's in-place edit undone too (undo_hdr4a, innermost); its non-freeze tests are still compared unchanged",
+    'tests/test_i1_freeze.py::test_F01I_the_change_set_is_exactly_the_declared_files_and_nothing_is_hidden': "HDR4A-F07 the live helper count also counts HDR-4a's two grouped test files (NEW_HDR4A, the OD-9 (b) form); the manifest hash is still read at BASE_EXEC1",
+    **{f'{rel}::{fn}': "HDR4A-F08 the working-tree change set of this older freeze test also admits HDR-4a's declared files (NEW_HDR4A | EDITED_HDR4A, since BASE_HDR4A); nothing else changes" for rel, fn in (
+        ('tests/test_chart_empty_state_611fix.py', 'test_F01_the_fix_changes_exactly_the_declared_files_and_no_backend_file'),
+        ('tests/test_decision_flow_610c.py', 'test_F01_stage_610c_changes_exactly_its_declared_files_and_no_execution_strategy_risk_or_policy_file'),
+        ('tests/test_engine_health_610d.py', 'test_F01_the_change_set_is_exactly_the_declared_files_and_touches_no_execution_strategy_or_safety_file'),
+        ('tests/test_evidence_gate_541.py', 'test_F01_the_fix_changes_one_function_and_nothing_in_the_setup_engine_ppe_evidence_or_execution'),
+        ('tests/test_evidence_refresh_542.py', 'test_F01_the_change_set_is_exactly_the_declared_files_and_no_trading_file_changed'),
+        ('tests/test_forward_paper_610a.py', 'test_F01_stage_610a_changes_exactly_its_declared_files_and_no_strategy_risk_broker_or_market_data_file'),
+        ('tests/test_market_intel_70.py', 'test_F01_the_change_set_is_exactly_the_declared_files_and_only_tests_and_the_ci_manifest_are_edited'),
+        ('tests/test_market_intel_store_71.py', 'test_F01_the_change_set_is_exactly_the_declared_files_and_no_trading_file_changed'),
+        ('tests/test_market_intel_sources_72.py', 'test_F01_the_change_set_is_exactly_the_declared_files_and_no_existing_module_changed'),
+        ('tests/test_market_intel_collector_73.py', 'test_F01_the_change_set_is_exactly_the_declared_files_and_no_existing_module_changed'),
+        ('tests/test_market_intel_schema_v2_731.py', 'test_F01_the_change_set_is_exactly_the_declared_files_and_no_existing_module_changed'),
+        ('tests/test_market_intel_quality_74.py', 'test_F01_the_change_set_is_exactly_the_declared_files_and_no_existing_module_changed'),
+        ('tests/test_market_scan_75.py', 'test_F01_the_change_set_is_exactly_the_declared_files_and_no_existing_module_changed'),
+        ('tests/test_robinhood_portfolio_69.py', 'test_F01_stage_69_changes_exactly_its_files_and_no_execution_strategy_or_risk_file'),
+        ('tests/test_runtime_reliability_ops.py', 'test_F01_the_change_set_is_exactly_the_declared_ops_files_and_touches_no_trading_code'),
+        ('tests/test_sip_eval_78b1.py', 'test_F01_the_change_set_is_exactly_the_declared_files_and_no_existing_module_changed'),
+        ('tests/test_swing_pullback_78.py', 'test_F01_the_change_set_is_exactly_the_declared_files_and_no_existing_module_changed'),
+        ('tests/test_unified_exposure_gate_691.py', 'test_F01_stage_691_changes_exactly_its_declared_files_and_no_risk_strategy_broker_or_database_file'),
+        ('tests/test_wave1_safety_remediation.py', 'test_F01_the_change_set_is_exactly_the_declared_files_and_no_strategy_market_data_broker_or_research_file_changed'))},
+}
 
 LEDGER = {
-    ".github/ci/pytest_groups.json": "ed6b92e289194b66912cd3388e504eba4d792912a14172eb6481340e57b7c787",
+    ".github/ci/pytest_groups.json": "70619a3641fcd3b32295be4b1a1dbf7e87f175c449f85e5d54bd26eb36029435",
     ".gitignore": "d98fa877f978452439453e434c70117f472256f0da4b4f12cbe79042458ce909",
     "DESIGN_591_EXECUTION_SAFETY.md": "b17c5ce1348305cb6a72fff29c4960aa0b864ec94523d655a1592acc3ac8fcf6",
     "README.md": "9e5c442c1871f41010dfdb379e3eb90c9a34be1470316fc7d9a2f3d95101a562",
@@ -4374,7 +4470,7 @@ LEDGER = {
     "tests/test_research_flow_47.py": "5cf98db72e303989d88e77963638844ee6ccbdd24026d34549e4551d6509e39d",
     "tests/test_rotation_handoff_47.py": "cf4647f735b103e95634c514a13e7c8c7840e5a14b598fe4688a2b5124c7fe20",
     "tests/test_setups_58.py": "6a5dc561a301f7550ca2f75d88d013f5e5aad056ef05e112769f1233a5569c2e",
-    "tests/test_strategy_validation_62.py": "7e824f5c669caa097ff1431b6433bf157251d2e42b1c66bf64d38c382c8f5f54",
+    "tests/test_strategy_validation_62.py": "6143c92f3a97b64f1c6d56bcb34c4fb8ec8bc6d433323733b36af60e17d14372",
     "tests/test_trader_view_55.py": "8f1a1f85ea60a188d677478b85e97df523c1a013c40d650a2724ca22bd5fd19a",
     "tests/test_trader_view_561.py": "57a7d0f8c97c73e1299af0c4f812d409de0015fec43be3d2b9d1ad3a190c87a0",
     "tests/test_windows_runner_60.py": "04d3935349aabb343def9c3fc415088d0db058c939a97fb9ee4ed9060ce56b99",
@@ -4678,6 +4774,16 @@ def undo_b1(rel: str, text: str) -> str:
     """`text` (a current test file) with HDR-2 (b1)'s exact in-place edits undone (last first): as at BASE_B1. Any other file passes through."""
     text = _norm(text)
     for old, new in reversed(UNDO_B1.get(rel, [])):
+        assert text.count(new) == 1, (rel, new[:80])
+        text = text.replace(new, old)
+    return text
+
+
+def undo_hdr4a(rel: str, text: str) -> str:
+    """`text` (a current test file) with HDR-4a's exact in-place edits undone (last first): as at BASE_HDR4A. Any other file passes through.
+    tests/test_history_store_freeze.py (F03H) proves the result is BASE_HDR4A's text, byte for byte."""
+    text = _norm(text)
+    for old, new in reversed(UNDO_HDR4A.get(rel, [])):
         assert text.count(new) == 1, (rel, new[:80])
         text = text.replace(new, old)
     return text

@@ -1,0 +1,150 @@
+"""
+history_store/store.py - HDR-4a: the L2 canonical store, one SQLite file at a path passed in, never the app database.
+
+Tables: instruments, symbol_history, bars (raw prices and volume as received, with a revision chain), events, calendar_versions, ingest_runs,
+builds. Every row carries retrieved_at - operational knowability: when this system obtained the bytes, or, for a run, a build or a calendar
+version, when it was recorded - beside its session or event date (session knowability). UPDATE and DELETE are refused by triggers on every
+table (the pattern of the backtest store's immutable triggers); recursive triggers are on, so an INSERT OR REPLACE that would delete a row is
+refused as well. The file carries the store's application id in its SQLite header: an existing file without it (the app database, any
+other file) is refused from its first 100 bytes, before an SQLite connection is opened on it.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import sqlite3
+from contextlib import contextmanager
+from pathlib import Path
+from typing import Dict, Iterator, List, Sequence
+
+APPLICATION_ID = 0x48535431                   # "HST1": the SQLite header's application id (offset 68)
+SCHEMA_VERSION = 1                            # the header's user_version
+SQLITE_MAGIC = b"SQLite format 3\x00"
+TABLES = ("instruments", "symbol_history", "bars", "events", "calendar_versions", "ingest_runs", "builds")
+PRIMARY_KEYS = {"instruments": "instrument_seq", "symbol_history": "symbol_seq", "bars": "bar_id", "events": "event_row",
+                "calendar_versions": "calendar_seq", "ingest_runs": "run_seq", "builds": "build_seq"}
+
+_SCHEMA = (
+    "CREATE TABLE instruments (instrument_seq INTEGER PRIMARY KEY AUTOINCREMENT, provider TEXT NOT NULL, instrument_id TEXT NOT NULL, "
+    "fetch_id TEXT NOT NULL, retrieved_at TEXT NOT NULL, run_id TEXT NOT NULL, UNIQUE (provider, instrument_id))",
+    "CREATE TABLE symbol_history (symbol_seq INTEGER PRIMARY KEY AUTOINCREMENT, provider TEXT NOT NULL, instrument_id TEXT NOT NULL, "
+    "symbol TEXT NOT NULL, first_session TEXT NOT NULL, fetch_id TEXT NOT NULL, retrieved_at TEXT NOT NULL, run_id TEXT NOT NULL, "
+    "UNIQUE (provider, instrument_id, symbol))",
+    "CREATE TABLE bars (bar_id INTEGER PRIMARY KEY AUTOINCREMENT, provider TEXT NOT NULL, feed TEXT NOT NULL, instrument_id TEXT NOT NULL, "
+    "session TEXT NOT NULL, revision INTEGER NOT NULL, supersedes INTEGER, flag TEXT, symbol TEXT NOT NULL, status TEXT NOT NULL, "
+    "open REAL, high REAL, low REAL, close REAL, volume REAL, content_sha256 TEXT NOT NULL, fetch_id TEXT NOT NULL, "
+    "retrieved_at TEXT NOT NULL, run_id TEXT NOT NULL, UNIQUE (provider, feed, instrument_id, session, revision))",
+    "CREATE TABLE events (event_row INTEGER PRIMARY KEY AUTOINCREMENT, instrument_id TEXT NOT NULL, type TEXT NOT NULL, "
+    "effective_session TEXT NOT NULL, provider_event_id TEXT NOT NULL, revision INTEGER NOT NULL, supersedes INTEGER, flag TEXT, "
+    "provider TEXT NOT NULL, fields_json TEXT NOT NULL, content_sha256 TEXT NOT NULL, fetch_id TEXT NOT NULL, retrieved_at TEXT NOT NULL, "
+    "run_id TEXT NOT NULL, UNIQUE (instrument_id, type, effective_session, provider_event_id, revision))",
+    "CREATE TABLE calendar_versions (calendar_seq INTEGER PRIMARY KEY AUTOINCREMENT, version TEXT NOT NULL, sha256 TEXT NOT NULL, "
+    "retrieved_at TEXT NOT NULL, UNIQUE (version, sha256))",
+    "CREATE TABLE ingest_runs (run_seq INTEGER PRIMARY KEY AUTOINCREMENT, run_id TEXT NOT NULL UNIQUE, archive_root TEXT NOT NULL, "
+    "anchors_json TEXT NOT NULL, fetches INTEGER NOT NULL, counts_json TEXT NOT NULL, retrieved_at TEXT NOT NULL)",
+    "CREATE TABLE builds (build_seq INTEGER PRIMARY KEY AUTOINCREMENT, build_hash TEXT NOT NULL, "
+    "status TEXT NOT NULL CHECK (status IN ('PUBLISHED', 'REFUSED')), cutoff TEXT NOT NULL, calendar_version TEXT NOT NULL, "
+    "calendar_sha256 TEXT NOT NULL, builder_version TEXT NOT NULL, anchors_json TEXT NOT NULL, content_sha256 TEXT NOT NULL, "
+    "validation_json TEXT NOT NULL, previous_build_hash TEXT, retrieved_at TEXT NOT NULL)",
+    "CREATE INDEX bars_key ON bars (provider, feed, instrument_id, session)",
+    "CREATE INDEX events_key ON events (instrument_id, type, effective_session, provider_event_id)",
+)
+
+
+def _append_only(table: str) -> List[str]:
+    return [f"CREATE TRIGGER {table}_no_update BEFORE UPDATE ON {table} BEGIN SELECT RAISE(ABORT, '{table} rows are append-only'); END",
+            f"CREATE TRIGGER {table}_no_delete BEFORE DELETE ON {table} BEGIN SELECT RAISE(ABORT, '{table} rows are append-only'); END"]
+
+
+class StoreRefused(ValueError):
+    """The path is not a history store (or not a file): nothing is opened or written."""
+
+
+def _known(table: str) -> str:
+    if table not in PRIMARY_KEYS:
+        raise ValueError(f"{table!r} is not a table of the store")
+    return table
+
+
+def canonical(obj) -> str:
+    """The one JSON text of obj that every hash of the package uses (sorted keys, no spaces, no NaN or infinity)."""
+    return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=True, allow_nan=False)
+
+
+def sha256_of(obj) -> str:
+    return hashlib.sha256(canonical(obj).encode("utf-8")).hexdigest()
+
+
+class Store:
+    """The store at `path`: created with its schema and triggers when the file does not exist; otherwise its header must carry the id."""
+
+    def __init__(self, path):
+        self.path = Path(path)
+        if self.path.exists():
+            if not self.path.is_file():
+                raise StoreRefused(f"{self.path} is not a file")
+            with self.path.open("rb") as f:
+                head = f.read(100)
+            if len(head) < 100 or head[:16] != SQLITE_MAGIC or int.from_bytes(head[68:72], "big") != APPLICATION_ID:
+                raise StoreRefused(f"{self.path} is not a history store (refused from its header, never opened)")
+            self._conn = self._connect()
+            return
+        self._conn = self._connect()
+        with self.transaction() as c:
+            c.execute(f"PRAGMA application_id = {APPLICATION_ID}")
+            c.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+            for stmt in _SCHEMA:
+                c.execute(stmt)
+            for table in TABLES:
+                for stmt in _append_only(table):
+                    c.execute(stmt)
+
+    def _connect(self) -> sqlite3.Connection:
+        conn = sqlite3.connect(str(self.path), isolation_level=None)
+        conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA recursive_triggers = ON")      # a REPLACE that deletes a row fires the delete trigger, which refuses it
+        return conn
+
+    @property
+    def connection(self) -> sqlite3.Connection:
+        return self._conn
+
+    def close(self) -> None:
+        self._conn.close()
+
+    def __enter__(self) -> "Store":
+        return self
+
+    def __exit__(self, *exc) -> None:
+        self.close()
+
+    @contextmanager
+    def transaction(self) -> Iterator[sqlite3.Connection]:
+        """All or nothing: the block's writes commit together, or an exception rolls every one of them back."""
+        self._conn.execute("BEGIN IMMEDIATE")
+        try:
+            yield self._conn
+        except BaseException:
+            if self._conn.in_transaction:
+                self._conn.execute("ROLLBACK")
+            raise
+        self._conn.execute("COMMIT")
+
+    def rows(self, table: str, where: str = "", params: Sequence = ()) -> List[dict]:
+        """The rows of `table` in insertion order, as dicts; `where` is a fixed SQL condition with ? parameters."""
+        pk = PRIMARY_KEYS[table]
+        return [dict(r) for r in self._conn.execute(f"SELECT * FROM {table} {where} ORDER BY {pk}", tuple(params))]
+
+    def insert(self, table: str, row: Dict) -> int:
+        _known(table)
+        cols = sorted(row)
+        cur = self._conn.execute(f"INSERT INTO {table} ({', '.join(cols)}) VALUES ({', '.join('?' for _ in cols)})", [row[c] for c in cols])
+        return cur.lastrowid
+
+    def insert_if_absent(self, table: str, row: Dict) -> bool:
+        """Insert unless a row with the same unique key exists (that row is left as it is); True when a row was inserted."""
+        _known(table)
+        cols = sorted(row)
+        cur = self._conn.execute(f"INSERT OR IGNORE INTO {table} ({', '.join(cols)}) VALUES ({', '.join('?' for _ in cols)})",
+                                 [row[c] for c in cols])
+        return cur.rowcount == 1
