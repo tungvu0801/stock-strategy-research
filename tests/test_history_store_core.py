@@ -476,7 +476,9 @@ def test_I01_a_body_that_is_not_the_format_refuses_the_whole_ingest_and_nothing_
 FORBIDDEN = ("urllib", "http", "requests", "socket", "ssl", "ftplib", "smtplib", "httpx", "aiohttp", "websocket", "websockets", "alpaca",
              "robinhood", "rh_gateway", "broker", "paper", "market_intel", "execution", "autorun", "research_gate")
 ALLOWED = {"__future__", "contextlib", "dataclasses", "datetime", "gzip", "hashlib", "json", "math", "pathlib", "re", "sqlite3", "typing",
-           "zlib", "history_store"}
+           "zlib", "history_store", "os"}
+MODULES = ["__init__.py", "actions.py", "app_index.py", "archive.py", "builds.py", "bundle.py", "calendar_port.py", "contract_form.py", "factors.py",
+           "ingest.py", "store.py", "validate.py"]   # HDR-4b: the twelve package modules (HDR4B-C1)
 
 
 def imported(tree):
@@ -503,13 +505,13 @@ def package_imports():
 
 def test_X01_no_data_access_the_package_imports_no_network_broker_market_intel_execution_autorun_or_research_gate_module():
     imports = package_imports()
-    assert sorted(imports) == ["__init__.py", "archive.py", "builds.py", "calendar_port.py", "ingest.py", "store.py", "validate.py"]
+    assert sorted(imports) == MODULES
     assert {name: refused(mods) for name, mods in imports.items()} == {name: [] for name in imports}
     probe = imported(ast.parse("import urllib.request\nfrom market_intel import sources\nfrom market_intel.sources import x\n"
                                "import execution.broker\nfrom autorun import calendar\nimport research_gate\nimport socket\n"
                                "from http import client\nimport requests\n__import__('os')\nfrom . import store\n"))
     assert len(refused(probe)) == len(probe) == 11                                          # the rule catches each kind
-    assert VERSION == "history_store_v1"
+    assert VERSION == "history_store_v2"
 
 
 def test_X02_no_clock_time_enters_only_as_parameters():

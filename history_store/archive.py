@@ -9,6 +9,8 @@ The layout (the existing raw-archive writer's, implemented here from its documen
 read_archive() verifies every body against its manifest line and refuses, fail closed (ArchiveRefused, code ARCHIVE_INTEGRITY): a body
 whose sha256 or length differs, a missing or unreadable body, a malformed or repeated manifest line, a path outside the layout, an archive
 without any anchor, a requested anchor that is missing, two different anchors for one dataset. Nothing is skipped silently.
+HDR-4b (L-3): an anchored archive without a manifest.jsonl, or whose manifest holds no line, is refused, and so is a *.json.gz in a
+YYYY-MM-DD folder that no manifest line names. (M-2) Each Fetch also carries file_sha256, the sha256 of the stored (gzipped) bytes.
 """
 from __future__ import annotations
 
@@ -59,6 +61,7 @@ class Fetch:
     retrieved_at: str
     entry: dict
     body: bytes
+    file_sha256: str                         # HDR-4b (M-2): the sha256 of the stored file's bytes (the .json.gz as read)
 
 
 @dataclass(frozen=True)
@@ -114,8 +117,14 @@ def read_archive(root, *, anchors: Optional[Iterable[str]] = None) -> ArchiveSna
     for did in sorted(set(anchors or ())):
         if did not in found:
             raise ArchiveRefused(f"anchor {did} is missing")
+    manifest = root / "manifest.jsonl"
+    if not manifest.is_file():
+        raise ArchiveRefused("the anchored archive has no manifest.jsonl")
+    entries = _lines(manifest, "manifest.jsonl")
+    if not entries:
+        raise ArchiveRefused("manifest.jsonl of the anchored archive holds no manifest line")
     fetches, seen = [], set()
-    for n, e in enumerate(_lines(root / "manifest.jsonl", "manifest.jsonl"), 1):
+    for n, e in enumerate(entries, 1):
         missing = [k for k in MANIFEST_KEYS if k not in e]
         if missing:
             raise ArchiveRefused(f"manifest.jsonl line {n} lacks {missing}")
@@ -134,12 +143,18 @@ def read_archive(root, *, anchors: Optional[Iterable[str]] = None) -> ArchiveSna
         if rel != f"{at[:10]}/{fid}.json.gz":
             raise ArchiveRefused(f"fetch {fid}: the path {rel!r} is not the layout's {at[:10]}/{fid}.json.gz")
         try:
-            body = gzip.decompress((root / rel).read_bytes())
+            stored = (root / rel).read_bytes()
+            body = gzip.decompress(stored)
         except FileNotFoundError as exc:
             raise ArchiveRefused(f"fetch {fid}: the body is missing") from exc
         except (OSError, EOFError, ValueError, zlib.error) as exc:
             raise ArchiveRefused(f"fetch {fid}: the body is unreadable ({type(exc).__name__})") from exc
         if len(body) != size or hashlib.sha256(body).hexdigest() != sha:
             raise ArchiveRefused(f"fetch {fid}: the body does not match its manifest line (sha256 or length)")
-        fetches.append(Fetch(fid, rel, sha, size, e["provider"], e["endpoint"], at, dict(e), body))
+        fetches.append(Fetch(fid, rel, sha, size, e["provider"], e["endpoint"], at, dict(e), body, hashlib.sha256(stored).hexdigest()))
+    named = {f.path for f in fetches}
+    for p in sorted(root.glob("*/*.json.gz")):
+        day = p.parent.name
+        if len(day) == 10 and day[4] == "-" and day[7] == "-" and (day[:4] + day[5:7] + day[8:]).isdigit() and f"{day}/{p.name}" not in named:
+            raise ArchiveRefused(f"{day}/{p.name} is a body in a day folder that no manifest line names")
     return ArchiveSnapshot(str(root), tuple(fetches), found)

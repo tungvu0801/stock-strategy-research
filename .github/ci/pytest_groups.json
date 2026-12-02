@@ -62,7 +62,11 @@
         "test_walkforward_49.py",
         "test_workspace_28d.py",
         "test_history_store_core.py",
-        "test_history_store_freeze.py"
+        "test_history_store_freeze.py",
+        "test_history_store_factors.py",
+        "test_history_store_observations.py",
+        "test_history_store_bundle.py",
+        "test_history_store_hdr4b_freeze.py"
       ]
     },
     "execution": {

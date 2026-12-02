@@ -8,6 +8,9 @@ functions and the two attributes: a fixture calendar built in a test, or, for a 
 contract calendar module, whose four functions carry these names and raise outside its coverage. The guard fails closed: every function
 but covered() raises CalendarNotCovered on a date outside the coverage, whatever the source answers, and an answer of the wrong type raises
 CalendarPortError. A calendar change is a new version or sha256, and every build hash covers both.
+HDR-4b: the guard also offers close_utc(session) and open_utc(session), checked on call. A source without them still guards (a fixture that
+only selects); calling a missing one raises CalendarPortError, a date outside the coverage raises CalendarNotCovered, a covered day that is
+not a session raises NotASession, and an answer that is not a timezone-aware datetime raises CalendarPortError. The answer is in UTC.
 """
 from __future__ import annotations
 
@@ -27,6 +30,10 @@ class CalendarPortError(TypeError):
     """The source is not a calendar port, or it answered with the wrong type."""
 
 
+class NotASession(ValueError):
+    reason = "NON_CALENDAR_SESSION"
+
+
 class CalendarPort(Protocol):
     version: str
     sha256: str
@@ -38,6 +45,10 @@ class CalendarPort(Protocol):
     def is_session(self, day: str) -> bool: ...
 
     def last_session_closed_by(self, t: datetime) -> Optional[str]: ...
+
+    def close_utc(self, session: str) -> datetime: ...
+
+    def open_utc(self, session: str) -> datetime: ...
 
 
 def _day(value) -> str:
@@ -96,6 +107,23 @@ class GuardedCalendar:
         if out is not None:
             self._require(_day(out))
         return out
+
+    def _session_time(self, name: str, session) -> datetime:
+        fn = getattr(self._source, name, None)
+        if not callable(fn):
+            raise CalendarPortError(f"the calendar source has no {name}()")
+        if not self.is_session(_day(session)):
+            raise NotASession(f"{session} is not a session of the calendar {self.version}")
+        out = fn(session)
+        if not isinstance(out, datetime) or out.tzinfo is None or out.utcoffset() is None:
+            raise CalendarPortError(f"{name}({session!r}) answered {out!r}, not a timezone-aware datetime")
+        return out.astimezone(timezone.utc)
+
+    def close_utc(self, session) -> datetime:
+        return self._session_time("close_utc", session)
+
+    def open_utc(self, session) -> datetime:
+        return self._session_time("open_utc", session)
 
 
 def guard(source) -> GuardedCalendar:

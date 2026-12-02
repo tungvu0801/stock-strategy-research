@@ -4,19 +4,20 @@ history_store/ingest.py - HDR-4a: incremental ingest of an archive snapshot into
 Keys: a bar is (provider, feed, instrument, session); an event is (instrument, type, effective session, provider event id). The provider is
 the archive manifest's; the feed, the bars and the events come from the body. Records are taken in the canonical order of the snapshot
 (retrieved_at, then fetch_id, then their place in the body), every body is parsed before anything is written, and one transaction holds
-the whole ingest:
-  absent                -> revision 0;
-  same content hash     -> a duplicate: counted, no row;
-  different             -> a new revision row that names the one it supersedes (the key's latest revision), flagged REVISED_BAR (an event:
-                           REVISED_EVENT) when its values differ from that row's. The old row never changes.
-"Same" is judged against the row that was current as known at the incoming record's retrieved_at - the key's latest revision whenever
-archives arrive in time order - so an archive ingested out of time order neither hides an earlier observation nor advances one.
+the whole ingest.
+
+HDR-4b (the L-1 / L-2 fix, OD-4B-2): every record is recorded as an OBSERVATION - its key, its content hash and where it was seen (fetch,
+file sha256, body sha256, its place in the body as row_index, retrieved_at, run) - inserted unless that exact observation is already stored,
+so a duplicate is never dropped and re-ingesting one archive adds nothing. Builds select over the observations (builds.py), so the result
+never depends on the order in which archives are ingested. The revision rows (bars, events) are CONTENT-ADDRESSED: a record whose content
+equals any stored row of its key creates no row and counts a duplicate; otherwise a new revision row names the key's last row and is
+flagged REVISED_BAR (an event: REVISED_EVENT) when its values differ from that row's. The old row never changes.
 The content hash covers the values only, never a retrieval time: for a bar its symbol, status, open, high, low, close and volume (as
 floats); for an event its provider and fields. Values are stored as received: a bar that fails a sanity rule is kept, and validation makes
 it a REMOVED_INVALID gap, never a repaired bar. A body that is not the format below refuses the whole ingest (IngestRefused): nothing is
 stored.
 
-The body format history_store_body_v1 (the form of HDR-4a's synthetic fixtures):
+The body format history_store_body_v1 (the form of HDR-4a's synthetic fixtures; HDR-4b adds none):
   {"format": "history_store_body_v1", "feed": <text>,
    "bars": [{"instrument_id", "symbol", "session": "YYYY-MM-DD", "status": BAR | HALT | SUSPENDED | UNKNOWN (default BAR),
              "open", "high", "low", "close", "volume": a number or null (all null or absent unless the status is BAR)}],
@@ -70,7 +71,8 @@ def _number(v, where: str) -> Optional[float]:
 
 
 def parse_body(fetch: Fetch) -> Tuple[List[tuple], List[tuple]]:
-    """([(bar key, bar values)], [(event key, event values)]) of one archived body, in body order; IngestRefused if it is not the format."""
+    """([(bar key, bar values, row_index)], [(event key, event values, row_index)]) of one archived body, in body order (row_index is the
+    record's place in the body's bars or events list); IngestRefused if it is not the format."""
     where = f"fetch {fetch.fetch_id}"
     try:
         body = json.loads(fetch.body.decode("utf-8"))
@@ -94,7 +96,7 @@ def parse_body(fetch: Fetch) -> Tuple[List[tuple], List[tuple]]:
         if status != "BAR" and any(values[k] is not None for k in VALUE_FIELDS):
             raise IngestRefused(f"{w}: a {status} row carries no price or volume")
         key = (fetch.provider, feed, _text(r, "instrument_id", w), _day(r, "session", w))
-        out_bars.append((key, {"symbol": _text(r, "symbol", w), "status": status, **values}))
+        out_bars.append((key, {"symbol": _text(r, "symbol", w), "status": status, **values}, i))
     out_events = []
     for i, r in enumerate(events):
         w = f"{where} event {i}"
@@ -111,60 +113,64 @@ def parse_body(fetch: Fetch) -> Tuple[List[tuple], List[tuple]]:
         except (TypeError, ValueError) as exc:
             raise IngestRefused(f"{w}: the fields are not finite JSON values") from exc
         key = (_text(r, "instrument_id", w), etype, _day(r, "effective_session", w), _text(r, "provider_event_id", w))
-        out_events.append((key, {"provider": fetch.provider, "fields": fields}))
+        out_events.append((key, {"provider": fetch.provider, "fields": fields}, i))
     return out_bars, out_events
 
 
-def _decide(rows: List[dict], sha: str, at: str, pk: str) -> Optional[Tuple[int, Optional[int], bool]]:
-    """None for a duplicate; else (the new row's revision, the row it supersedes, whether its values differ from that row's).
-    `rows` are the key's stored rows in revision order."""
+def _seen(f: Fetch, index: int, run_id: str) -> dict:
+    """Where an observation was seen."""
+    return {"fetch_id": f.fetch_id, "file_sha256": f.file_sha256, "body_sha256": f.sha256, "row_index": index, "retrieved_at": f.retrieved_at,
+            "run_id": run_id}
+
+
+def _revision(rows: List[dict], sha: str, pk: str) -> Tuple[int, Optional[int], bool]:
+    """(the new content row's revision, the row it supersedes - the key's last row - and whether its values differ from that row's)."""
     if not rows:
         return 0, None, False
-    known = [r for r in rows if r["retrieved_at"] <= at]
-    latest = max((r["retrieved_at"] for r in known), default=None)
-    current = {r["content_sha256"] for r in known if r["retrieved_at"] == latest}
-    if sha in current:
-        return None
     head = rows[-1]
     return head["revision"] + 1, head[pk], head["content_sha256"] != sha
 
 
 def ingest(store: Store, snapshot: ArchiveSnapshot, *, run_at) -> Dict:
-    """Ingest every record of `snapshot` (see the module text); returns the six counts, the fetch count and the run id."""
+    """Ingest every record of `snapshot` (see the module text); returns the six counts, the fetch count, the run id and, separately,
+    observations_inserted."""
     at_run = utc_text(run_at)
     fetches = sorted(snapshot.fetches, key=lambda f: (f.retrieved_at, f.fetch_id))
     parsed = [(f, *parse_body(f)) for f in fetches]                              # every body is parsed before anything is written
     counts = dict.fromkeys(COUNTS, 0)
+    observed = 0
     run_id = sha256_of({"root": snapshot.root, "run_at": at_run, "runs_before": len(store.rows("ingest_runs")),
                         "fetches": [[f.fetch_id, f.sha256] for f in fetches]})
     with store.transaction():
         for f, bars, events in parsed:
-            for key, values in bars:
+            for key, values, index in bars:
                 store.insert_if_absent("instruments", {"provider": key[0], "instrument_id": key[2], "fetch_id": f.fetch_id,
                                                        "retrieved_at": f.retrieved_at, "run_id": run_id})
                 store.insert_if_absent("symbol_history", {"provider": key[0], "instrument_id": key[2], "symbol": values["symbol"],
                                                           "first_session": key[3], "fetch_id": f.fetch_id, "retrieved_at": f.retrieved_at,
                                                           "run_id": run_id})
                 sha = sha256_of(values)
-                d = _decide(store.rows("bars", "WHERE provider = ? AND feed = ? AND instrument_id = ? AND session = ?", key), sha,
-                            f.retrieved_at, "bar_id")
-                if d is None:
+                rows = store.rows("bars", "WHERE provider = ? AND feed = ? AND instrument_id = ? AND session = ?", key)
+                dup = any(r["content_sha256"] == sha for r in rows)
+                observed += store.insert_if_absent("bar_observations", {**dict(zip(BAR_KEY, key)), "content_sha256": sha, **_seen(f, index, run_id)})
+                if dup:
                     counts["bars_duplicate"] += 1
                     continue
-                revision, supersedes, differs = d
+                revision, supersedes, differs = _revision(rows, sha, "bar_id")
                 row = {**dict(zip(BAR_KEY, key)), **values, "revision": revision, "supersedes": supersedes,
                        "flag": REVISED_BAR if differs else None, "content_sha256": sha, "fetch_id": f.fetch_id,
                        "retrieved_at": f.retrieved_at, "run_id": run_id}
                 store.insert("bars", row)
                 counts["bars_revised" if revision else "bars_inserted"] += 1
-            for key, values in events:
+            for key, values, index in events:
                 sha = sha256_of(values)
-                d = _decide(store.rows("events", "WHERE instrument_id = ? AND type = ? AND effective_session = ? AND provider_event_id = ?",
-                                       key), sha, f.retrieved_at, "event_row")
-                if d is None:
+                rows = store.rows("events", "WHERE instrument_id = ? AND type = ? AND effective_session = ? AND provider_event_id = ?", key)
+                dup = any(r["content_sha256"] == sha for r in rows)
+                observed += store.insert_if_absent("event_observations", {**dict(zip(EVENT_KEY, key)), "content_sha256": sha, **_seen(f, index, run_id)})
+                if dup:
                     counts["events_duplicate"] += 1
                     continue
-                revision, supersedes, differs = d
+                revision, supersedes, differs = _revision(rows, sha, "event_row")
                 row = {**dict(zip(EVENT_KEY, key)), "provider": values["provider"], "fields_json": canonical(values["fields"]),
                        "revision": revision, "supersedes": supersedes, "flag": REVISED_EVENT if differs else None, "content_sha256": sha,
                        "fetch_id": f.fetch_id, "retrieved_at": f.retrieved_at, "run_id": run_id}
@@ -172,4 +178,4 @@ def ingest(store: Store, snapshot: ArchiveSnapshot, *, run_at) -> Dict:
                 counts["events_revised" if revision else "events_inserted"] += 1
         store.insert("ingest_runs", {"run_id": run_id, "archive_root": snapshot.root, "anchors_json": canonical(snapshot.anchors),
                                      "fetches": len(fetches), "counts_json": canonical(counts), "retrieved_at": at_run})
-    return {**counts, "fetches": len(fetches), "run_id": run_id}
+    return {**counts, "fetches": len(fetches), "run_id": run_id, "observations_inserted": observed}

@@ -42,13 +42,18 @@ def at_base(rel):
     return TR.at(FL.BASE_HDR4A, rel)
 
 
+HDR4B_MOVED = tuple(sorted(FL.EDITED_HDR4B - {"tests/test_history_store_freeze.py"}))   # HDR-4b (design 7a): its edited files, read at BASE_HDR4B (tests/test_history_store_hdr4b_freeze.py F04)
+
+
 def now_text(rel):
+    if rel in HDR4B_MOVED:
+        return TR.at(FL.BASE_HDR4B, rel)
     return (ROOT / rel).read_text(encoding="utf-8").replace("\r\n", "\n")
 
 
 def changed_files(base):
-    c = set(_git("diff", "--name-only", base).split()) | set(_git("ls-files", "--others", "--exclude-standard").split())
-    return {p for p in c if not p.startswith(SCRATCH)}
+    # HDR-4b (design 7a): HDR-4a's side is the fixed diff from `base` to BASE_HDR4B; the working tree's change set belongs to tests/test_history_store_hdr4b_freeze.py
+    return set(_git("diff", "--name-only", base, FL.BASE_HDR4B).split())
 
 
 def hidden_files(dirs):
@@ -86,12 +91,11 @@ def test_F01H_the_change_set_is_exactly_the_declared_files_and_no_existing_produ
     in_base = set(_git("ls-tree", "-r", "--name-only", FL.BASE_HDR4A).split())
     assert {p for p in changed if p not in in_base} == FL.NEW_HDR4A and {p for p in changed if p in in_base} == FL.EDITED_HDR4A
     assert (len(FL.NEW_HDR4A), len(FL.EDITED_HDR4A)) == (9, 28)
-    assert not _git("diff", "--name-only", "--diff-filter=D", FL.BASE_HDR4A).split()
+    assert not _git("diff", "--name-only", "--diff-filter=D", FL.BASE_HDR4A, FL.BASE_HDR4B).split()
     assert {p for p in FL.EDITED_HDR4A if not p.startswith("tests/")} == {".github/ci/pytest_groups.json"}          # no production file edited
     assert {p for p in FL.EDITED_HDR4A if p.startswith("tests/") and not p.startswith("tests/test_")} == {"tests/freeze_ledger.py"}
     assert FL.SEMANTIC_HDR4A == {} and FL.NEW_LEDGER_HDR4A == set()
-    package = {p.relative_to(ROOT).as_posix() for p in (ROOT / "history_store").rglob("*") if p.is_file()
-               and not (p.suffix == ".pyc" and p.parent.name == "__pycache__")}
+    package = set(_git("ls-tree", "-r", "--name-only", FL.BASE_HDR4B, "--", "history_store").split())   # HDR-4b (design 7a): the package as HDR-4a committed it
     assert package == PACKAGE_HDR4A == {p for p in FL.NEW_HDR4A if p.startswith("history_store/")}, sorted(package)
 
 
@@ -104,9 +108,8 @@ def test_F02H_the_ci_manifest_gains_exactly_the_two_new_test_files_in_the_core_g
     i = base["groups"][group]["files"].index(after) + 1
     assert now["groups"][group] == {**base["groups"][group], "files": base["groups"][group]["files"][:i] + new + base["groups"][group]["files"][i:]}
     assert {p.split("/")[-1] for p in FL.NEW_HDR4A if p.startswith("tests/test_")} == set(new)
-    h = _ci_helper()
     count = sum(len(v["files"]) for v in base["groups"].values())
-    assert h.problems(h.load()) == [] and sum(len(v["files"]) for v in h.load().values()) == count + 2 == len(h.discovered())
+    assert sum(len(v["files"]) for v in now["groups"].values()) == count + 2   # HDR-4b (design 7a): at BASE_HDR4B; the live helper count is F02's of tests/test_history_store_hdr4b_freeze.py
 
 
 # ============================================================================================================ F03H
@@ -157,7 +160,7 @@ def test_F05H_the_ledger_changes_only_by_the_hdr4a_block_undo_hdr4a_and_the_two_
     assert want == REGISTERED_HDR4A and set(ledger) == set(main_ledger)                          # no new registration
     assert {k for k in main_ledger if main_ledger[k] != ledger[k]} == want
     for rel in sorted(want):
-        assert ledger[rel] == FL.LEDGER[rel] == FL.sha(now_text(rel)) != main_ledger[rel], rel
+        assert ledger[rel] == FL.sha(now_text(rel)) != main_ledger[rel], rel   # HDR-4b (design 7a): both at BASE_HDR4B
         assert FL.view(rel, FL.now_text(rel)) == FL.base_text(rel), rel                          # still read as main (BASE_68) by older tests
     for anchor in ("BASE_HDR4A = ", "\nLEDGER = {\n", "\n\n\ndef undo_hdr4a(", "\n\ndef unchanged("):
         assert fl.count(anchor) == 1, anchor
@@ -173,7 +176,7 @@ def test_F05H_the_ledger_changes_only_by_the_hdr4a_block_undo_hdr4a_and_the_two_
 # ============================================================================================================ X01H
 def test_X01H_the_import_isolation_of_section_4_holds_both_ways():
     imports = TC.package_imports()
-    assert sorted(imports) == sorted(p.split("/")[-1] for p in PACKAGE_HDR4A)
+    assert sorted(imports) == TC.MODULES   # HDR-4b: the twelve modules (HDR4B-C1)
     assert {name: TC.refused(mods) for name, mods in imports.items()} == {name: [] for name in imports}
     users = []
     for p in ROOT.rglob("*.py"):
