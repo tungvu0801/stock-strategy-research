@@ -74,9 +74,20 @@ def at_exec1(rel):
     return run.stdout.decode("utf-8").replace("\r\n", "\n")
 
 
+AO_MOVED = tuple(sorted(FL.EDITED_AO - {"tests/test_ex06_freeze.py"}))   # Task AO r2 (design 7a): its edited files, read at BASE_AO (tests/test_ao_freeze.py F06A)
+
+
+def at_ao(rel):
+    run = subprocess.run(["git", "show", f"{FL.BASE_AO}:{rel}"], cwd=ROOT, capture_output=True)
+    assert run.returncode == 0, f"{rel} is not in {FL.BASE_AO} (fetch-depth 0 is required)"
+    return run.stdout.decode("utf-8").replace("\r\n", "\n")
+
+
 def now_text(rel):
     if rel in EXEC1_MOVED:
         return at_exec1(rel)
+    if rel in AO_MOVED:
+        return at_ao(rel)
     return (ROOT / rel).read_text(encoding="utf-8").replace("\r\n", "\n")
 
 

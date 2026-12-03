@@ -255,7 +255,9 @@
   // ---------------------------------------------------------------- Trade review proposal (Stage 5.9; a review artifact, never an order) ---
   const PROPOSAL_LABELS = { NOT_ELIGIBLE: "NOT ELIGIBLE", BLOCKED: "BLOCKED", REVIEWABLE: "REVIEWABLE PROPOSAL", STALE: "STALE", EXPIRED: "EXPIRED" };
   const PROPOSAL_CLS = { NOT_ELIGIBLE: "", BLOCKED: "blocked", REVIEWABLE: "reviewable", STALE: "stale", EXPIRED: "stale" };
-  const EXPLAIN_PROPOSAL = "A review proposal is deterministic bookkeeping for a READY FOR REVIEW setup: a reference price, an invalidation level, the risk per share, an account risk budget and a capped whole-share quantity. It is not an entry signal and nothing is submitted.";
+  const EXPLAIN_PROPOSAL = "A review proposal is deterministic bookkeeping for a READY FOR REVIEW setup: a reference price, an invalidation level, the risk per share, an account risk budget and a capped whole-share quantity. It is not an entry signal, and reviewing it submits nothing; with Paper Auto on, an entry intent may be recorded from it.";
+  // Task AO M1 (AO-3): Dismiss writes the review state only (proposals/store.py); the executor never reads it, so Paper Auto is unaffected
+  const PROPOSAL_DISMISS_NOTE = "Dismiss records a review state only; it does not stop Paper Auto.";
   const money = (v) => (v == null || v === "" || Number.isNaN(Number(v)) ? "—" : `$${Number(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
   const shares = (v) => (v == null || Number.isNaN(Number(v)) ? "—" : `${Number(v)} ${Number(v) === 1 ? "share" : "shares"}`);
   const pctText = (v) => (v == null || v === "" || Number.isNaN(Number(v)) ? "—" : `${Number(v).toFixed(2)}%`);
@@ -317,7 +319,8 @@
     const elig = ex ? `<div class="tv-prop-exec" data-exec-allowed="${ex.allowed ? "true" : "false"}">Entry eligibility: ${ex.allowed ? "allowed by risk controls" : `blocked — ${esc(ex.reason_text || words((ex.reason_codes || [])[0] || "").toLowerCase())}`}</div>` : "";
     const stamp = m.created ? `<div class="tv-dem-stamp">generated ${esc(m.created)}${m.expires ? ` · expires ${esc(m.expires)}` : ""}${m.source ? ` · ${esc(m.source)}` : ""}</div>` : (m.note ? `<div class="tv-dim">${esc(m.note)}</div>` : "");
     const actions = m.id ? `<div class="tv-prop-actions" data-proposal-id="${esc(m.id)}"><button type="button" class="tv-prop-btn" data-prop="details" aria-expanded="false">View Details</button>` +
-      `<button type="button" class="tv-prop-btn" data-prop="dismiss"${m.dismissed ? " disabled" : ""}>Dismiss</button></div><div class="tv-prop-details tv-hidden" data-prop-details>${proposalDetailsHtml(p)}</div>` : "";
+      `<button type="button" class="tv-prop-btn" data-prop="dismiss"${m.dismissed ? " disabled" : ""}>Dismiss</button></div><div class="tv-dim" data-prop-dismiss-note>${esc(PROPOSAL_DISMISS_NOTE)}</div>` +
+      `<div class="tv-prop-details tv-hidden" data-prop-details>${proposalDetailsHtml(p)}</div>` : "";
     return head + side + grid + blockers + warnings + stale + status + elig + stamp + actions + `<p class="tv-explain">${esc(EXPLAIN_PROPOSAL)}</p>` +
       (o.includeDisclaimer === false ? "" : `<p class="tv-disclaimer">${esc(m.disclaimer)}</p>`);
   }
@@ -450,5 +453,5 @@
            ppeBadgeHtml, ppeModel, ppeHtml, ppeSourceHtml, demandModel, demandHtml, demandSourceHtml, setupModel, setupHtml, setupAlertLine, statusChips,
            proposalModel, proposalHtml, proposalDetailsHtml, safetyModel, safetyHtml, safetyEventLine, safetyButtons, safetyMessages, openOrdersLine,
            SAFETY_UNKNOWN_EXPLAIN, SAFETY_MANUAL_NOT_BLOCKED, SAFETY_KILL_LABEL, SAFETY_UNCERTAIN_TEXT, STOP_SLOW_MS, STOP_NOT_SAVED_TEXT, STOP_CHECKING_SAVED_TEXT, STOP_NOT_CONFIRMED_TEXT,
-           EXPLAIN_STRETCH, EXPLAIN_CONFIDENCE, EXPLAIN_DEMAND, EXPLAIN_SETUP, EXPLAIN_PROPOSAL, SETUP_LABELS, PROPOSAL_LABELS, SAFETY_LABELS };
+           EXPLAIN_STRETCH, EXPLAIN_CONFIDENCE, EXPLAIN_DEMAND, EXPLAIN_SETUP, EXPLAIN_PROPOSAL, SETUP_LABELS, PROPOSAL_LABELS, SAFETY_LABELS, PROPOSAL_DISMISS_NOTE };
 });

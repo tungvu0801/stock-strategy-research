@@ -117,7 +117,8 @@ test("8 escaping and the read-only wiring: no control, no form, no new route, no
                    "/api/forward-validation", "/api/forward-validation/events", "/api/account-refresh", "/api/terminal/state/", "/api/strategy-registry", "/api/strategy-registry/", "/api/forward-validation/frozen-controls",
                    "/api/execution/activity", "/api/account-refresh/positions", "/api/unified-portfolio",                                      // Stage 6.8: Bot Activity and the account positions (GET)
                    "/api/decision-flow", "/api/decision-flow/history", "/api/decision-flow/cycle", "/api/decision-flow/explain",              // Stage 6.10C: Decision Flow and Decision history (GET)
-                   "/api/ops/engine", "/api/unified-portfolio/robinhood"];                                                                  // Stage 6.10D: the engine fold (GET)
+                   "/api/ops/engine", "/api/unified-portfolio/robinhood",                                                                   // Stage 6.10D: the engine fold (GET)
+                   "/api/terminal/candles/"];                                                                                                // Task AO P1: the chart's history read (GET, design §3)
   assert.ok(routes.every((r) => allowed.includes(r)), routes);                                                          // the Stage 6.1.2 GET set, unchanged: the detail read carries the validation
   assert.ok(!/regime|retry/i.test(JS) && !/\b(profitable|winning|guaranteed)\b/i.test(JS));
 });

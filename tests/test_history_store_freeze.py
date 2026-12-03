@@ -45,9 +45,14 @@ def at_base(rel):
 HDR4B_MOVED = tuple(sorted(FL.EDITED_HDR4B - {"tests/test_history_store_freeze.py"}))   # HDR-4b (design 7a): its edited files, read at BASE_HDR4B (tests/test_history_store_hdr4b_freeze.py F04)
 
 
+AO_MOVED = tuple(sorted(FL.EDITED_AO - {"tests/test_history_store_freeze.py"}))   # Task AO r2 (design 7a): its edited files, read at BASE_AO (tests/test_ao_freeze.py F06A)
+
+
 def now_text(rel):
     if rel in HDR4B_MOVED:
         return TR.at(FL.BASE_HDR4B, rel)
+    if rel in AO_MOVED:
+        return TR.at(FL.BASE_AO, rel)
     return (ROOT / rel).read_text(encoding="utf-8").replace("\r\n", "\n")
 
 

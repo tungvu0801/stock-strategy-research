@@ -176,6 +176,9 @@ def at_exec1(rel):
     return at(FL.BASE_EXEC1, rel)
 
 
+AO_MOVED = tuple(sorted(FL.EDITED_AO - {"tests/test_j04_freeze.py"}))   # Task AO r2 (design 7a): its edited files, read at BASE_AO (tests/test_ao_freeze.py F06A)
+
+
 def now_text(rel):
     if rel in GATE_MOVED:
         return at_gate(rel)
@@ -185,6 +188,8 @@ def now_text(rel):
         return at_mda(rel)
     if rel in EXEC1_MOVED:
         return at_exec1(rel)
+    if rel in AO_MOVED:
+        return at(FL.BASE_AO, rel)
     return (ROOT / rel).read_text(encoding="utf-8").replace("\r\n", "\n")
 
 

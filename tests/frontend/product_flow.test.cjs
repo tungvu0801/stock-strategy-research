@@ -181,7 +181,7 @@ test("8 WHY panel: deterministic (same input, same output), seven sections in or
   assert.deepEqual(w.sections[0][1], ["Setup WATCH since 14:00 · Market Demand below 60.", "Not ready: demand below 60 · confidence below 40"]);
   assert.deepEqual(w.sections[2][1], ["PPE stretch -54 (needs <= -40)", "Confidence 31 (needs >= 40)", "Demand 48 (needs >= 60)", "Evidence weak"]);
   assert.deepEqual(w.sections[1][1][0], "Downside Dislocation Recovery (DOWNSIDE_DISLOCATION_RECOVERY · Paper candidate)");
-  assert.deepEqual(w.sections[6][1], ["The engine holds WATCHING: Market Demand below 60.", "Execution: Automatic entry off - Monitor only: no order is sent. Paper Auto would allow automatic paper entries."]);
+  assert.deepEqual(w.sections[6][1], ["The engine holds WATCHING: Market Demand below 60.", "Execution: Automatic entry off - Monitor only: no order is sent. Paper Auto would allow automatic paper entries. (this page's pre-check)"]);
   assert.ok(w.technical.some(([k, v]) => k === "Setup id" && v === "abc123") && w.technical.some(([k]) => k === "Blocker code"));
   assert.equal(PUI.whyModel(CTX).question, "Why is it READY?");
   assert.deepEqual(PUI.whyModel(CTX).sections[6][1][0], PUI.READY_NOTE);
@@ -278,7 +278,8 @@ test("13 wiring: GET routes only (registry, frozen controls added), no new poll,
                    "/api/forward-validation", "/api/forward-validation/events", "/api/account-refresh", "/api/terminal/state/", "/api/strategy-registry", "/api/strategy-registry/", "/api/forward-validation/frozen-controls",
                    "/api/execution/activity", "/api/account-refresh/positions", "/api/unified-portfolio",                                      // Stage 6.8: Bot Activity and the account positions (GET)
                    "/api/decision-flow", "/api/decision-flow/history", "/api/decision-flow/cycle", "/api/decision-flow/explain",              // Stage 6.10C: Decision Flow and Decision history (GET)
-                   "/api/ops/engine", "/api/unified-portfolio/robinhood"];                                                                  // Stage 6.10D: the engine fold (GET)
+                   "/api/ops/engine", "/api/unified-portfolio/robinhood",                                                                   // Stage 6.10D: the engine fold (GET)
+                   "/api/terminal/candles/"];                                                                                                // Task AO P1: the chart's history read (GET, design §3)
   assert.ok(routes.every((r) => allowed.includes(r)), routes);
   assert.ok(routes.includes("/api/strategy-registry") && routes.includes("/api/strategy-registry/") && routes.includes("/api/forward-validation/frozen-controls"));
   assert.ok(!JS.includes('method: "POST"') && !/fetch\([^)]*\{[^}]*method/.test(JS) && !JS.includes("/api/portfolio") && !JS.includes("/api/rh") && !JS.includes("/api/alpaca") && !JS.includes("/api/execution/auto"));

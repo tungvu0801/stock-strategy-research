@@ -53,9 +53,14 @@ def at_base(rel):
 M4A_MOVED = tuple(sorted(FL.EDITED_M4A - {"tests/test_history_store_hdr4b_freeze.py"}))   # M4A restage (design 7a): its edited files, read at BASE_M4A (tests/test_m4a_freeze.py F06M)
 
 
+AO_MOVED = tuple(sorted(FL.EDITED_AO - {"tests/test_history_store_hdr4b_freeze.py"}))   # Task AO r2 (design 7a): its edited files, read at BASE_AO (tests/test_ao_freeze.py F06A)
+
+
 def now_text(rel):
     if rel in M4A_MOVED:
         return TR.at(FL.BASE_M4A, rel)
+    if rel in AO_MOVED:
+        return TR.at(FL.BASE_AO, rel)
     return (ROOT / rel).read_text(encoding="utf-8").replace("\r\n", "\n")
 
 

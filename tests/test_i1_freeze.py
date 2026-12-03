@@ -115,9 +115,14 @@ def ledger_exec1():
     return FL.ledger_at(FL.BASE_EXEC1)
 
 
+AO_MOVED = tuple(sorted(FL.EDITED_AO - {"tests/test_i1_freeze.py"}))   # Task AO r2 (design 7a): its edited files, read at BASE_AO (tests/test_ao_freeze.py F06A)
+
+
 def now_text(rel):
     if rel in EXEC1_MOVED:
         return at_exec1(rel)
+    if rel in AO_MOVED:
+        return at(FL.BASE_AO, rel)
     return (ROOT / rel).read_text(encoding="utf-8").replace("\r\n", "\n")
 
 
@@ -187,7 +192,7 @@ def test_F01I_the_change_set_is_exactly_the_declared_files_and_nothing_is_hidden
     assert {p.split("/")[-1] for p in FL.NEW_I1 if p.startswith("tests/test_")} <= listed and "i1_builders.py" not in listed
     assert ledger_exec1()[".github/ci/pytest_groups.json"] == FL.sha(now_text(".github/ci/pytest_groups.json"))   # EXEC-P1 C1: the manifest and its hash, both at BASE_EXEC1
     h = _ci_helper()
-    assert h.problems(h.load()) == [] and sum(len(v["files"]) for v in h.load().values()) == 127 + 6 + len({p for p in FL.NEW_EXEC1 | FL.NEW_B1 | FL.NEW_HDR4A | FL.NEW_HDR4B | FL.NEW_M4A | FL.NEW_LF1 if p.startswith("tests/test_")}) == len(h.discovered())   # + C1's nine, + (b1)'s one, + HDR4A's two, + HDR4B's four, + M4A's two, + LF1's three
+    assert h.problems(h.load()) == [] and sum(len(v["files"]) for v in h.load().values()) == 127 + 6 + len({p for p in FL.NEW_EXEC1 | FL.NEW_B1 | FL.NEW_HDR4A | FL.NEW_HDR4B | FL.NEW_M4A | FL.NEW_LF1 | FL.NEW_AO if p.startswith("tests/test_")}) == len(h.discovered())   # + C1's nine, + (b1)'s one, + HDR4A's two, + HDR4B's four, + M4A's two, + LF1's three, + AO's one
 
 
 # ============================================================================================================ F02I

@@ -69,9 +69,14 @@ def at_base(rel):
 LF1_MOVED = tuple(sorted(FL.EDITED_LF1 - {"tests/test_m4a_freeze.py"}))   # LF1 r2 (design 7a): its edited files, read at BASE_LF1 (tests/test_lf1_freeze.py F05L)
 
 
+AO_MOVED = tuple(sorted(FL.EDITED_AO - {"tests/test_m4a_freeze.py"}))   # Task AO r2 (design 7a): its edited files, read at BASE_AO (tests/test_ao_freeze.py F06A)
+
+
 def now_text(rel):
     if rel in LF1_MOVED:
         return TR.at(FL.BASE_LF1, rel)
+    if rel in AO_MOVED:
+        return TR.at(FL.BASE_AO, rel)
     return (ROOT / rel).read_text(encoding="utf-8").replace("\r\n", "\n")
 
 

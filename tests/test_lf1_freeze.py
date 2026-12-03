@@ -68,14 +68,18 @@ def at_base(rel):
     return at(FL.BASE_LF1, rel)
 
 
+AO_MOVED = tuple(sorted(FL.EDITED_AO - {"tests/test_lf1_freeze.py"}))   # Task AO r2 (design 7a): its edited files, read at BASE_AO (tests/test_ao_freeze.py F06A)
+
+
 def now_text(rel):
+    if rel in AO_MOVED:
+        return at(FL.BASE_AO, rel)
     return (ROOT / rel).read_text(encoding="utf-8").replace("\r\n", "\n")
 
 
 def changed_files(base):
-    tracked = set(_git("diff", "--name-only", base).splitlines())
-    untracked = set(_git("ls-files", "--others", "--exclude-standard").splitlines())
-    return {p for p in tracked | untracked if p and not p.startswith(SCRATCH)}
+    # Task AO r2 (design 7a): LF1's side is the fixed diff from base to BASE_AO; the working tree's change set belongs to tests/test_ao_freeze.py
+    return set(_git("diff", "--name-only", base, FL.BASE_AO).split())
 
 
 # ============================================================================================================ F01L
@@ -88,7 +92,7 @@ def test_F01L_the_change_set_is_exactly_the_declared_files_and_the_ci_manifest_g
     assert changed == FL.NEW_LF1 | FL.EDITED_LF1, {"unexpected": sorted(changed - FL.NEW_LF1 - FL.EDITED_LF1), "missing": sorted((FL.NEW_LF1 | FL.EDITED_LF1) - changed)}
     in_base = set(_git("ls-tree", "-r", "--name-only", FL.BASE_LF1).splitlines())
     assert {p for p in changed if p not in in_base} == FL.NEW_LF1 and {p for p in changed if p in in_base} == FL.EDITED_LF1
-    assert not _git("diff", "--name-only", "--diff-filter=D", FL.BASE_LF1).split()                  # nothing of BASE_LF1 is deleted
+    assert not _git("diff", "--name-only", "--diff-filter=D", FL.BASE_LF1, FL.BASE_AO).split()                  # nothing of BASE_LF1 is deleted
     assert all(p.startswith(("tests/", ".github/")) for p in FL.EDITED_LF1)                           # no production file is edited
     assert {p for p in FL.NEW_LF1 if not p.startswith("tests/")} == MD_NEW_LF1
     assert {p for p in FL.EDITED_LF1 if p.startswith(".github/")} == {".github/ci/pytest_groups.json"}
@@ -111,7 +115,7 @@ def test_F02L_md_eval_engine_verdict_the_frozen_trees_and_the_hashes_are_unchang
     assert len(md_base) == 18 and not md_base & MD_NEW_LF1 and md_now == md_base | MD_NEW_LF1, sorted(md_now ^ (md_base | MD_NEW_LF1))
     for rel in sorted(md_base):
         assert now_text(rel) == at_base(rel), rel                                                     # byte-identical (line endings normalised)
-    assert subprocess.run(["git", "diff", "--quiet", FL.BASE_LF1, "--", "md_eval"], cwd=ROOT).returncode == 0
+    assert subprocess.run(["git", "diff", "--quiet", FL.BASE_AO, "--", "md_eval"], cwd=ROOT).returncode == 0   # Task AO r2: all of md_eval/ as LF1 committed it (its two modules are tracked since then; the 18 older files equal BASE_LF1 above)
     for rel in ("md_eval/engine.py", "md_eval/verdict.py"):
         assert _git("hash-object", rel).strip() == FL.REVIEWED_BLOBS_I1[rel] == _git("rev-parse", f"{FL.BASE_LF1}:{rel}").strip(), rel   # P-7: the reviewed blobs
     assert FL.SEMANTIC_LF1 == {} and FL.INSTRUMENTATION_LF1 == {} and FL.NEW_LEDGER_LF1 == set()
@@ -187,8 +191,8 @@ def test_F04L_the_ledger_changes_only_its_sentence_paragraph_declarations_helper
     rehashed = {k for k in main_ledger if main_ledger[k] != ledger[k]}
     assert rehashed == want, sorted(rehashed ^ want)
     for rel in rehashed:
-        assert ledger[rel] == FL.sha(now_text(rel)) == FL.LEDGER[rel], rel
-    assert ledger == FL.LEDGER                                                                           # the live ledger as a whole (M4A's F04M form, moved here)
+        assert ledger[rel] == FL.sha(now_text(rel)) == FL.ledger_at(FL.BASE_AO)[rel], rel   # Task AO r2 (design 7a): LF1's hashes against its texts, both at BASE_AO
+    assert ledger == FL.ledger_at(FL.BASE_AO)   # Task AO r2 (design 7a): the ledger as a whole at BASE_AO; the live one is tests/test_ao_freeze.py F05A's
     i = fl.index
     assert fl[i("BASE_B1 = "):i("BASE_LF1 = ")] == main_fl[main_fl.index("BASE_B1 = "):main_fl.index("\nLEDGER = {\n")]          # (b1)'s, HDR-4a's, HDR-4b's and M4A's blocks, as at BASE_LF1
     assert fl[i("\nM4A restage (S5 M4a"):i("\nLF1 (lane F stage 1")] == main_fl[main_fl.index("\nM4A restage (S5 M4a"):main_fl.index('"""', 10)]

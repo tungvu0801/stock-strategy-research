@@ -33,10 +33,18 @@
   const CONFIRM_MS = 20000;                                                    // an open confirmation panel closes by itself
   // the user-facing state model: the Stage 6.0 card keys / Stage 5.8 setup states mapped for display only (the backend state machines are untouched)
   const AGENT = { WATCHING: ["WATCHING", "Waiting for setup conditions"], READY: ["READY", "Eligible for entry review"], ENTERING: ["ENTERING", "Order submitted. Waiting for broker reconciliation."],
-                  IN_TRADE: ["IN TRADE", "Existing trade continues. Exit conditions monitored."], EXITING: ["EXITING", "Exit required / order submitted"], CLOSED: ["CLOSED", "Trade completed."],
+                  IN_TRADE: ["IN TRADE", "Existing trade continues. Exit conditions monitored."], EXITING: ["EXITING", "Exit required."], CLOSED: ["CLOSED", "Trade completed."],
                   ATTENTION: ["NEEDS ATTENTION", "Manual review required"], STOPPED: ["NEEDS ATTENTION", "New automatic entries stopped by risk controls"],
                   KILLED: ["NEEDS ATTENTION", "New entries stopped by risk controls"], NONE: ["WATCHING", "Waiting for setup conditions"],
-                  ENTRY_FAILED: ["ENTRY FAILED", "No position opened. No automatic replacement order."] };
+                  ENTRY_FAILED: ["ENTRY FAILED", "No position opened. No automatic replacement order."],
+                  // Task AO M1 (AO-3): an ENTERING card whose entry intent has no broker answer yet never reads "Order submitted" (aoEnteringKey)
+                  ENTERING_RECORDED: ["ENTERING", "Entry intent recorded, not sent to the broker."], ENTERING_ATTEMPTED: ["ENTERING", "Send attempt recorded. No broker answer yet."],
+                  ENTERING_OPEN: ["ENTERING", "Entry intent recorded. No broker answer yet."],
+                  // Task AO M1 fix (QA-M01-03): an EXITING card's words come from its open EXIT intent (aoExitModel); "submitted" only once the broker answered
+                  EXITING_NONE: ["EXITING", "Exit required. No exit order working."], EXITING_RECORDED: ["EXITING", "Exit intent recorded, not sent to the broker."],
+                  EXITING_ATTEMPTED: ["EXITING", "Exit attempt recorded. No broker answer yet."], EXITING_UNKNOWN: ["EXITING", "Exit attempt recorded. Broker answer unknown."],
+                  EXITING_SENT: ["EXITING", "Exit order submitted. Waiting for the fill."], EXITING_PARTIAL: ["EXITING", "Exit order partly filled. Waiting for the rest."],
+                  EXITING_UNREPORTED: ["EXITING", "Exit required. Exit order state not reported."] };
   const SETUP_TO_AGENT = { WATCH: "WATCHING", READY: "READY", INVALIDATED: "WATCHING", NONE: "WATCHING" };
   const SAFETY_TEXT = { TRADING_ALLOWED: "Trading allowed", NO_NEW_ENTRIES: "New automatic entries paused", HALTED: "New automatic entries stopped", UNKNOWN: "Risk status unknown" };   // the fallback: the words come from the server's state_label (risk controls panel design 3.1)
   const SAFETY_CLS = { TRADING_ALLOWED: "ok", NO_NEW_ENTRIES: "warn", HALTED: "bad", UNKNOWN: "bad" };
@@ -141,11 +149,12 @@
   function agentModel(card, setupState, safetyState, exec, uncertain, kill) {
     const failed = !!(card && card.key === "ATTENTION" && card.state === "FAILED" && card.shares == null);   // a rejected / cancelled / unsent entry today, no position
     const key = failed ? "ENTRY_FAILED" : card && card.key && card.key !== "NONE" ? card.key : (SETUP_TO_AGENT[setupState] || "WATCHING");
-    const [label, text] = AGENT[key] || AGENT.WATCHING;
+    const [label, text] = AGENT[key === "ENTERING" ? aoEnteringKey(card) : key === "EXITING" ? `EXITING_${aoExitModel(card).stage}` : key] || AGENT.WATCHING;   // Task AO M1 (AO-3): the intent's own stage picks the words
     const stopped = !uncertain && (safetyState === "HALTED" || safetyState === "UNKNOWN");                // an uncertain page never claims a stop (design 3.4)
     const killOn = stopped && safetyState === "HALTED" && !!kill;                                       // the kill also refuses manual paper BUYs (order gate)
     const attention = !!(exec && exec.attention);
     let out = { key, label, text, cls: label.toLowerCase().replace(/ /g, "-") };
+    if (key === "EXITING") out.aoExit = aoExitModel(card);                             // Task AO M1 fix (QA-M01-03): the exit side's stage, for setupLines
     if (attention && key !== "ATTENTION" && key !== "ENTRY_FAILED") out = { key: "ATTENTION", label: "NEEDS ATTENTION", text: (exec.attention_reasons && exec.attention_reasons[0]) || "Manual review required", cls: "needs-attention" };
     else if (stopped && !["IN_TRADE", "EXITING", "ENTERING", "ATTENTION", "ENTRY_FAILED"].includes(key)) out = { key: "STOPPED", label: "NEEDS ATTENTION", text: safetyState === "UNKNOWN" ? SAFETY_TEXT.UNKNOWN : killOn ? AGENT.KILLED[1] : AGENT.STOPPED[1], cls: "needs-attention", kill: killOn };
     if (card && card.line && ["EXITING", "CLOSED", "ATTENTION"].includes(key) && out.key === key) out.text = card.line;
@@ -158,9 +167,9 @@
     const blockers = (dom && dom.blockers) || [];
     switch (agent.key) {
       case "READY": return { line: "Setup conditions met", sub: "" };
-      case "ENTERING": return { line: "", sub: "" };                                      // the state line already says "Order submitted …"
+      case "ENTERING": return { line: "", sub: "" };                                      // the state line already says what the entry intent is (sent, a recorded attempt, recorded only)
       case "IN_TRADE": return { line: "", sub: "" };                                      // "Existing trade continues …" is the state line
-      case "EXITING": return { line: "Exit in progress", sub: "Waiting for the exit order to fill" };
+      case "EXITING": return aoExitLines(agent.aoExit);                                    // Task AO M1 fix (QA-M01-03): what the exit order is, from the exit intent
       case "CLOSED": return { line: "Watching for the next setup", sub: "" };
       case "ENTRY_FAILED": return { line: "Watching for the next setup", sub: "" };
       case "ATTENTION": case "STOPPED": return { line: "Setup · on hold", sub: "" };
@@ -225,7 +234,7 @@
     // section 4: "SYSTEM STOPPED" overclaimed; the bar names what is stopped, and an unknown or uncertain gate says so
     const killOn = gateStop && st === "HALTED" && killOf(safety);                  // after the order-gate PR the kill also refuses manual paper BUYs
     const text = !loaded ? "SYSTEM —" : level === "STOPPED" ? (gateStop && st === "UNKNOWN" && !execStop ? "RISK STATUS UNKNOWN" : killOn ? "NEW ENTRIES STOPPED" : "NEW AUTOMATIC ENTRIES STOPPED")
-      : level === "UNCERTAIN" ? "RISK STATUS UNCERTAIN" : `SYSTEM ${level}`;
+      : level === "UNCERTAIN" ? (aoRiskNotLoaded(safety) ? "RISK STATUS NOT LOADED YET" : "RISK STATUS UNCERTAIN") : `SYSTEM ${level}`;   // Task AO M2a (AO-5): a panel that never mounted made no read
     return { level, loaded, text, cls: SYSTEM_CLS[level], items, primary: primary ? (primary.reason || primary.text) : "" };
   }
 
@@ -383,7 +392,8 @@
     }
     for (const i of (src.intents || [])) {
       const side = i.side === "sell" ? "SELL" : "BUY";
-      if (i.submitted_at) push(i.submitted_at, `${i.symbol} · ${side} submitted · ${i.qty} shares`, "", "order", i.symbol);
+      const aoStage = aoSendStage(i);                                                   // Task AO M1 (AO-3): submitted_at is recorded before the wire, so alone it is not "submitted"
+      if (i.submitted_at && aoStage !== "NOT_SENT") push(i.submitted_at, `${i.symbol} · ${side} ${aoStage === "SENT" ? "submitted" : "send attempt recorded"} · ${i.qty} shares`, "", "order", i.symbol);
       if (i.state === "FILLED" && i.resolved_at) push(i.resolved_at, `${i.symbol} · ${side} filled${i.filled_avg_price ? ` @ ${i.filled_avg_price}` : ""}`, "", "fill", i.symbol);
       else if (["REJECTED", "CANCELED", "NOT_SENT", "FAILED"].includes(i.state) && (i.resolved_at || i.updated_at)) push(i.resolved_at || i.updated_at, `${i.symbol} · ${side} ${words(i.state)}${i.failure_code ? ` · ${words(i.failure_code)}` : ""}`, i.state === "FAILED" ? "bad" : "warn", "order", i.symbol);
       else if (i.state === "RECONCILIATION_REQUIRED") push(i.updated_at, `${i.symbol} · ${side} order needs reconciliation`, "bad", "order", i.symbol);
@@ -555,7 +565,9 @@
     const bl = blockerModel(exec, safety, dom, t, limits, gateFor(ctx.unified, ctx.symbol));
     const vs = (v, op, k, label) => (fz[k] == null ? `${label} ${v}` : `${label} ${v} (needs ${op} ${fz[k]})`);
     const blockers = setup.blockers && setup.blockers.length ? setup.blockers.map(words) : (dom.blockers || []);
-    const question = { WATCHING: "Why is this stock WATCHING?", READY: "Why is it READY?", ENTERING: "Why is the order pending?", IN_TRADE: "Why is the position still held?", EXITING: "Why is the position exiting?",
+    const aoStage = a.key === "ENTERING" ? aoCardStage(card) : null;                   // Task AO M1 (AO-3): what the entry intent is (sent, a recorded attempt, recorded only)
+    const question = { WATCHING: "Why is this stock WATCHING?", READY: "Why is it READY?", ENTERING: aoStage === "SENT" ? "Why is the order pending?" : "Why is the entry intent open?",
+                       IN_TRADE: "Why is the position still held?", EXITING: "Why is the position exiting?",
                        CLOSED: "Why did the position exit?", ATTENTION: "Why does it need attention?", STOPPED: a.kill ? "Why are new entries stopped?" : "Why are new automatic entries stopped?",
                        ENTRY_FAILED: "Why did the entry fail?" }[a.key] || "Why?";
     const signal = [`Setup ${m.setupLabel}${setup.since ? ` since ${hm(setup.since)}` : ""}${setup.reason_text ? ` · ${setup.reason_text}` : dom.setupReason ? ` · ${dom.setupReason}` : ""}`];
@@ -567,14 +579,15 @@
     const portfolio = [`Open positions ${exec && exec.open_positions != null ? exec.open_positions : "—"} / ${num(limits && limits.max_open_positions) || (exec && exec.max_open_positions) || "—"}`,
                        exec && exec.pending_entries ? `${exec.pending_entries} pending entr${exec.pending_entries === 1 ? "y" : "ies"}` : "No pending entry"];
     const r = riskModel(exec, safety);
-    const exe = `Execution: ${bl.title}${bl.level === "ok" ? "" : ` - ${bl.reason}`}`;
+    const exe = `Execution: ${bl.title}${bl.level === "ok" ? "" : ` - ${bl.reason}`} (this page's pre-check)`;   // Task AO M1 (D4): the executor's own result is on the card
     const decision = [];
     if (a.key === "READY") decision.push(READY_NOTE, exe);
     else if (a.key === "WATCHING") decision.push(`The engine holds WATCHING: ${setup.reason_text || dom.setupReason || "setup conditions are not met"}`, exe);
     else if (a.key === "IN_TRADE" || a.key === "EXITING") decision.push(...holdingLines(card, pos, dom, limits, fz));
     else if (a.key === "CLOSED") decision.push(card && card.reason ? `Exit reason: ${card.reason}` : "Trade completed.");
     else if (a.key === "ENTRY_FAILED") decision.push(card && card.line ? card.line : "The entry did not fill.", "No automatic replacement order.");
-    else if (a.key === "ENTERING") decision.push("Order submitted. Waiting for broker reconciliation.");
+    else if (a.key === "ENTERING") decision.push(aoStage === "SENT" ? "Order submitted. Waiting for broker reconciliation." : aoStage === "ATTEMPTED" ? "Send attempt recorded. No broker answer yet."
+      : aoStage === "UNKNOWN" ? "Entry intent recorded. No broker answer yet." : "Entry intent recorded, not sent to the broker.");   // Task AO M1: the agent text, word for word
     else decision.push(a.text, exe);
     const el = prop.execution_eligibility;
     const technical = [["PPE stretch", m.ppe], ["Confidence", m.confidence], ["Demand", m.demand], ["Evidence", m.evidence], ["Stored setup state", m.setupLabel], ["Proposal status", m.proposal || "—"],
@@ -623,8 +636,11 @@
     const sys = systemModel(exec, safety);
     const market = (exec && exec.scheduler && exec.scheduler.market) || {};
     const tr = (src.transitions || []).filter((t) => d(t.evaluated_at));
-    const entries = (src.intents || []).filter((i) => i.intent_type === "ENTRY" && i.submitted_at && d(i.submitted_at));
-    const exits = (src.intents || []).filter((i) => i.intent_type === "EXIT" && i.submitted_at && d(i.submitted_at));
+    // Task AO M1 fix (QA-M01-06): "Entries" and "Exits" count fills (FILLED, or a recorded fill quantity), dated by the fill; an attempt, a send without a
+    // broker answer, a rejection or a cancel with nothing filled is never counted (submitted_at is recorded before the wire, execution/service.py _submit)
+    const aoFilled = (i) => i.state === "FILLED" || (num(i.filled_qty) || 0) > 0;
+    const entries = (src.intents || []).filter((i) => i.intent_type === "ENTRY" && aoFilled(i) && d(i.resolved_at || i.updated_at || i.submitted_at));
+    const exits = (src.intents || []).filter((i) => i.intent_type === "EXIT" && aoFilled(i) && d(i.resolved_at || i.updated_at || i.submitted_at));
     const closed = (src.positions || []).filter((p) => p.state === "CLOSED" && d(p.closed_at));
     const blocked = (src.proposals || []).filter((p) => p.status === "BLOCKED" && d(p.created_at));
     const safetyBlocks = (src.safety_events || []).filter((e) => ["KILL_ON", "PAUSE_ON", "DAILY_HALT_TRIGGERED"].includes(e.kind) && d(e.at));
@@ -644,7 +660,8 @@
   // the last known values kept apart as "last known". No Risk Controls status at all is uncertain too.
   // section 5 row 1: no read has finished yet (no last state, no error): "Checking risk controls…" and no message, never "could not confirm"
   function checkingSafety(sv) { return !!(sv && sv.uncertain && sv.loading && !sv.lastKnown && !sv.error); }
-  function uncText(sv) { return checkingSafety(sv) ? CHECKING_TEXT : UNCERTAIN_TEXT; }
+  // Task AO M2a (AO-5): never read is not "could not confirm"; the Risk Controls panel reads it once mounted on TRADE (Final Review m2a3 L-4)
+  function uncText(sv) { return aoRiskNotLoaded(sv) ? "Risk status not read on this page; it is read when TRADE opens." : checkingSafety(sv) ? CHECKING_TEXT : UNCERTAIN_TEXT; }
   function killOf(sv) { return !!(sv && !sv.uncertain && sv.kill_switch && sv.kill_switch.active === true); }   // the server's kill flag, never a guess
   // C-1: the sentence saying what does not block manual paper orders; only from a settled server view that carries both flags, never on the kill
   function manualNotBlocked(sv) {
@@ -737,7 +754,8 @@
     if (!banner && !outcome && rc && rc.announce) { outcome = String(rc.announce); cls = "bad"; }
     // J-04: while this tab preempts its background reads for the Stop, the bar says so (an aborted health read may show "Backend unreachable" meanwhile)
     const paused = !banner && !!(rc && rc.preempting);
-    return { banner, outcome, cls, fallback, paused, partial: !banner && !!o.tabsDead, confirm: !banner && !!o.confirm, port: String(o.port || "8000") };
+    return { banner, outcome, cls, fallback, paused, partial: !banner && !!o.tabsDead, confirm: !banner && !!o.confirm, port: String(o.port || "8000"),
+             ao: o.ao || null };                                                     // Task AO M2a (AO-5): the bar's in-memory inputs, carried to statusHtml as built
   }
   const commandsHtml = (port) => `<code>${esc(f2Post(port))}</code><code>${esc(f2Read(port))}</code>`;   // the F2 commands (README › Emergency Stop fallback), this page's port: displayed text, never fetched
   function fallbackHtml(text, port) {
@@ -755,6 +773,7 @@
     const segs = statusModel(exec, safety, o);
     const sys = systemModel(exec, safety);
     const bar = o.bar || barModel({});
+    const aoBar = aoBarModel(bar, exec, safety, sys);                            // Task AO M2a (AO-5): never throws (a neutral model on any error), so the Stop below always renders
     const seg = (s) => s.key === "system"
       ? `<button type="button" class="pui-seg ${esc(s.cls)}" data-pui-seg="system" data-pui="system" aria-expanded="${o.sysOpen ? "true" : "false"}" title="System status: click for the details">${esc(s.text)} <span class="pui-caret">${o.sysOpen ? "▾" : "▸"}</span></button>`
       : `<span class="pui-seg ${esc(s.cls)}" data-pui-seg="${esc(s.key)}">${esc(s.text)}</span>`;
@@ -766,22 +785,34 @@
       (bar.partial ? `<span class="pui-bar-msg pui-warn" data-pui-bar-partial>${esc(PARTIAL_TEXT)}</span>` : "");
     const details = o.sysOpen ? `<div class="pui-system-details" data-pui-system-details>` + (sys.items.length ? sys.items.map((i) => `<div class="${lvl(i.level)}">${i.level === "ok" ? "✓" : "⚠"} ${esc(i.text)}${i.reason ? ` <span class="pui-sub">· ${esc(i.reason)}</span>` : ""}</div>`).join("")
       : `<div class="pui-dim">System status not loaded yet.</div>`) + `</div>` : "";
-    return segs.slice(0, 3).map(seg).join("") + auto + stop + `<span class="pui-tagline" data-pui-tagline>${esc(TAGLINE)}</span>` + msg + (bar.confirm ? confirmHtml("stop", "stop-bar") : "") + details;
+    return segs.slice(0, 3).map(seg).join("") +
+      (aoBar.feed ? `<span class="pui-seg ao-feed ${esc(aoBar.feed.cls)}" data-ao-bar="feed" title="${esc(aoBar.feed.title)}">${esc(aoBar.feed.text)}</span>` : "") +   // Task AO M2a (AO-5)
+      (aoBar.engine ? `<span class="pui-seg ao-engine${aoBar.engine.cls ? ` ${esc(aoBar.engine.cls)}` : ""}" data-ao-bar="engine" title="${esc(aoBar.engine.title)}">${esc(aoBar.engine.text)}</span>` : "") +   // always there once AO's inputs are: one reserved width
+      auto + stop + `<span class="pui-tagline" data-pui-tagline>${esc(TAGLINE)}</span>` + (!bar.banner && msg ? `<span class="ao-bar-break" aria-hidden="true"></span>` : "") + msg + (bar.confirm ? confirmHtml("stop", "stop-bar") : "") +   // Task AO M2a (AO-1): a message starts a line of its own, never the Stop's
+      // Task AO M2a (AO-5): AO's own message lines (a fresh view's stop, since and by; the Paper Bot read) come after the bar's open Stop confirmation, so their
+      // arrival or departure never moves "Confirm Emergency Stop" under the pointer (Final Review m2a3 L-5); none under the banner. Their own break only when
+      // they are the first message and no confirmation is open (an empty flex line above the confirmation would add the bar's row gap; it is a full line itself)
+      (!bar.banner && !msg && !bar.confirm && (aoBar.stop || aoBar.pb) ? `<span class="ao-bar-break" aria-hidden="true"></span>` : "") +
+      (!bar.banner && aoBar.stop ? `<span class="pui-bar-msg pui-bad" data-ao-bar="stop-active">${esc(aoBar.stop)}</span>` : "") +
+      (!bar.banner && aoBar.pb ? `<span class="pui-bar-msg pui-warn" data-ao-bar="paper-bot">${esc(aoBar.pb)}</span>` : "") + details;
   }
 
   function confirmHtml(kind, id) {
     const c = CONFIRM[kind];
     if (!c) return "";
     const key = id || kind;                                                        // the status bar's own confirmation is "stop-bar" (design 3.4)
-    return `<div class="pui-confirm ${esc(c.cls)}" data-pui-confirm="${esc(key)}" role="alertdialog" aria-live="assertive"><b>${esc(c.title)}</b><p>${esc(c.text)}</p>` +
+    // Task AO M2b (AO-8, AC8.3): the dialog is named by its title and described by its text (ids from the key; one dialog per key at a time)
+    return `<div class="pui-confirm ${esc(c.cls)}" data-pui-confirm="${esc(key)}" role="alertdialog" aria-live="assertive" aria-labelledby="ao-c-${esc(key)}-t" aria-describedby="ao-c-${esc(key)}-d">` +
+      `<b id="ao-c-${esc(key)}-t">${esc(c.title)}</b><p id="ao-c-${esc(key)}-d">${esc(c.text)}</p>` +
       `<div class="pui-row"><button type="button" class="pui-btn ${esc(c.cls)}" data-pui="${esc(key)}-confirm">${esc(c.ok)}</button><button type="button" class="pui-btn" data-pui="${id ? `${esc(id)}-cancel` : "cancel"}">Cancel</button></div></div>`;
   }
 
   function controlsHtml(exec, safety, avail, confirm, opts) {
     const m = controlsModel(exec, safety, avail, opts);
+    const aoWhy = aoControlWhy(safety, opts), aoPbLine = aoPbRowLine(opts);         // Task AO M2a (AO-5): why a control is disabled; a failed Paper Bot read
     const row = (key, title, r) => `<div class="pui-ctl-row" data-pui-row="${key}" data-pui-status="${esc(r.label)}"><span class="pui-ctl-name">${esc(title)}</span><b class="pui-ctl-status ${key === "stop" ? (r.label === "ACTIVE" || r.label === "UNKNOWN" ? "pui-bad" : "pui-dim") : r.label === "ON" || r.label === "ALLOWED" ? "pui-ok" : r.label === "PAUSED" || r.label === "BLOCKED" ? "pui-warn" : r.label === "STOPPED" || r.label === "UNKNOWN" ? "pui-bad" : "pui-dim"}">${esc(r.label)}</b>` +
-      `<span class="pui-ctl-action">${r.action ? `<button type="button" class="pui-btn ${r.action === "auto-on" ? "go" : r.action === "stop" ? "stop" : r.action === "clear" || r.action === "auto-off" ? "danger" : ""}" data-pui="${esc(r.action)}"${r.enabled ? "" : " disabled"}>${esc(r.actionLabel)}</button>` : ""}</span>` +
-      `<span class="pui-ctl-text">${esc(r.text)}</span></div>` + (r.failure ? `<div class="pui-ctl-fail pui-bad" data-pui-auto-error>${esc(r.failure)}</div>` : "") +
+      `<span class="pui-ctl-action">${r.action ? `<button type="button" class="pui-btn ${r.action === "auto-on" ? "go" : r.action === "stop" ? "stop" : r.action === "clear" || r.action === "auto-off" ? "danger" : ""}" data-pui="${esc(r.action)}"${r.enabled ? "" : " disabled"}${r.action && !r.enabled ? ` aria-describedby="ao-why-${esc(key)}" title="${esc(aoWhy[key])}"` : ""}>${esc(r.actionLabel)}</button>` : ""}${r.action && !r.enabled ? `<span class="pui-sub ao-ctl-why" id="ao-why-${esc(key)}" data-ao-why="${esc(key)}">${esc(aoWhy[key])}</span>` : ""}</span>` +
+      `<span class="pui-ctl-text">${esc(r.text)}${key === "auto" && aoPbLine ? ` ${esc(aoPbLine)}` : ""}</span></div>` + (r.failure ? `<div class="pui-ctl-fail pui-bad" data-pui-auto-error>${esc(r.failure)}</div>` : "") +
       (confirm && ((confirm === "auto-on" && key === "auto") || ((confirm === "stop" || confirm === "clear") && key === "stop")) ? confirmHtml(confirm) : "");
     const sm = sessionModel(exec, safety, opts);                                          // Paper Auto and the gate are independent: the valid combination, named
     return `<div class="pui-ctl" data-pui-controls data-pui-auto-state="${esc(m.auto.key)}"><h5>Automation / Trading Controls</h5>` + row("auto", "Paper Auto", m.auto) + row("trading", "Trading", m.trading) + row("stop", "Emergency Stop", m.stop) +
@@ -798,12 +829,18 @@
     const sym = ctx.symbol || "—";
     const sm = strategyModel(ctx.card, ctx.dom, ctx.registry, ctx.dom.proposalState);
     const bl = blockerModel(ctx.exec, ctx.safety, ctx.dom, ctx.terminal, ctx.limits, gateFor(ctx.unified, ctx.symbol));   // + Stage 6.9.1 entry gate
+    const aoStage = aoCardStage(ctx.card);                                              // Task AO M1 (AO-3): the ENTERING card's send stage (Position card)
+    // Task AO M1 (D4): the executor's own latest result for this ticker (the Bot Activity payload this page polls); ctx.aoAct / ctx.aoConn only in tests
+    const aoExe = sm.ready ? aoExecutorResult(ctx.aoAct !== undefined ? ctx.aoAct : state.botAct, ctx.aoConn !== undefined ? ctx.aoConn : state.botConn, ctx.symbol) : null;
     const fold = (key, open, label, body) => `<details class="pui-fold pui-why" data-pui-fold="${key}"${open ? " open" : ""}><summary data-pui="fold:${key}">${esc(label)}</summary><div class="pui-why-body">${body}</div></details>`;
     const why = fold("why", !!ctx.whyOpen, "Why?", whyHtml(whyModel(ctx), !!ctx.techOpen));
     // the strategy display (real state only): best setup / best strategy from the registry, no invented supporting strategies, no opportunity score; READY adds the execution line
     const strat = `<div class="pui-strategy" data-pui-strategy="${esc(sm.bestId || "")}"><div class="pui-line"><span class="pui-dim">${esc(sm.label)}</span> · ${esc(sm.loaded ? sm.best || "No strategy result available" : "—")}</div>` +
       (sm.ready ? `<div class="pui-sub">${esc(sm.supportingText)} ${esc(sm.scoreText)}</div>` : "") + `</div>`;
-    const exe = sm.ready ? `<div class="pui-exec ${bl.level === "blocked" ? "pui-warn" : bl.level === "ok" ? "pui-ok" : "pui-dim"}" data-pui-exec="${esc(bl.level)}" data-pui-blocker="${esc(bl.code)}"><b>${esc(bl.title)}</b>${bl.level === "ok" ? "" : ` · ${esc(bl.reason)}`}</div>` : "";
+    const exe = sm.ready ? `<div class="pui-line ao-exec-latest" data-pui-exec-latest="${esc(aoExe.key)}" title="${esc(aoExe.title)}"><span class="pui-dim">${esc(aoExe.head)}</span> <b>${esc(aoExe.label)}</b>` +
+      `${aoExe.text ? ` · ${esc(aoExe.text)}` : ""}${aoExe.when ? ` <span class="pui-sub">· ${esc(aoExe.when)}</span>` : ""}</div>` +   // Task AO M1 (D4): the executor's own latest result, authoritative
+      `<div class="pui-exec ${bl.level === "blocked" ? "pui-warn" : bl.level === "ok" ? "pui-ok" : "pui-dim"}" data-pui-exec="${esc(bl.level)}" data-pui-blocker="${esc(bl.code)}"><b>${esc(bl.title)}</b>${bl.level === "ok" ? "" : ` · ${esc(bl.reason)}`}` +
+      ` <span class="pui-sub" data-pui-precheck>· this page's pre-check</span></div>` : "";
     const actions = sm.ready ? `<div class="pui-row pui-actions"><button type="button" class="pui-btn" data-pui="fold:why">Why?</button>${sm.proposalLink ? `<button type="button" class="pui-btn" data-pui="proposal">View Proposal</button>` : ""}</div>` : "";
     const agent = `<div class="pui-card agent primary" data-pui-card="agent" data-pui-primary data-agent="${esc(a.label)}"><h4>Agent · ${esc(sym)}</h4><div class="pui-big">${esc(a.label)}</div><div class="pui-sub">${esc(a.text)}</div>` +
       `${note ? `<div class="pui-line pui-note-line" data-pui-position-note>${esc(note)}</div>` : ""}${sl.line ? `<div class="pui-line">${esc(sl.line)}</div>` : ""}${sl.sub ? `<div class="pui-sub">${esc(sl.sub)}</div>` : ""}${strat}${exe}${actions}${why}</div>`;
@@ -813,13 +850,18 @@
       `<div class="pui-kv"><span>Entry</span><b>${esc(p.entry)}</b><span>Current</span><b>${esc(p.current)}</b><span>P/L</span><b>${esc(p.pnl)}</b></div><div class="pui-line">${esc(p.holding)} · ${esc(p.status)}</div>` +
       (p.reason ? `<div class="pui-sub">${esc(p.reason)}</div>` : "") + (exposureLines(ctx.unified, p.symbol) || "") + posDetails + `</div>`   // Stage 6.9: other accounts named, never merged
       : (exposureCardHtml(p.entering ? null : ctx.unified, ctx.symbol) || accountCardHtml(p.entering ? null : ctx.account, ctx.symbol) ||   // Stage 6.9 / 6.8: holdings the bot does not manage are named, never hidden
-         `<div class="pui-card position" data-pui-card="position" data-open="0"><h4>Position</h4><div class="pui-big">${esc(p.entering ? "Entering" : "No position")}</div><div class="pui-sub">${esc(p.entering ? "Order submitted. Waiting for broker fill." : a.key === "ENTRY_FAILED" ? "The entry did not fill. No automatic replacement order." : "")}</div></div>`);
+         `<div class="pui-card position" data-pui-card="position" data-open="0"><h4>Position</h4><div class="pui-big">${esc(p.entering ? "Entering" : "No position")}</div><div class="pui-sub">${esc(p.entering ? (aoStage === "SENT" ? "Order submitted. Waiting for broker fill." : aoStage === "ATTEMPTED" ? "Send attempt recorded. No status reported yet." : aoStage === "UNKNOWN" ? "Entry intent recorded. No status reported yet." : "Entry intent recorded. Not sent.") : a.key === "ENTRY_FAILED" ? "The entry did not fill. No automatic replacement order." : "")}</div></div>`);
     const riskDetails = fold("risk", !!ctx.riskOpen, "Details", r.lines.slice(1).map((l) => `<div class="${lvl(l.level)}">${l.ok ? "✓" : "⚠"} ${esc(l.text)}</div>`).join("") || `<div class="pui-dim">No further detail.</div>`);
+    const aoRisk = aoRiskMeta(ctx.safety, ctx.rc);                                      // Task AO M2a (AO-5): never throws; empty while uncertain, last known under the latch
     const risk = `<div class="pui-card risk" data-pui-card="risk" data-risk="${esc(r.level)}" data-kill="${r.killActive ? "1" : "0"}"><h4>Risk</h4><div class="pui-big">${esc(r.headline)}</div>` +
       (r.primary ? `<div class="pui-sub ${r.critical ? "pui-bad" : ""}" data-pui-risk-reason>${esc(r.primary)}</div>` : "") +
       (r.explain ? `<div class="pui-sub" data-pui-risk-explain>${esc(r.explain)}</div>` : "") +
       riskOutcomeLines(ctx.rc, ctx.notSent, r.killActive).map((x) => `<div class="pui-outcome ${lvl(x.cls)}" data-pui-outcome="${esc(x.key)}">${esc(x.text)}</div>`).join("") +
-      controlsHtml(ctx.exec, ctx.safety, ctx.avail, ctx.confirm, { autoPending: ctx.autoPending, autoError: ctx.autoError }) + riskDetails + `</div>`;
+      controlsHtml(ctx.exec, ctx.safety, ctx.avail, ctx.confirm, { autoPending: ctx.autoPending, autoError: ctx.autoError }) +
+      // Task AO M2a (AO-5): the daily-loss progress and the stop and pause metadata of a fresh view, below the three control rows (they keep their place)
+      (aoRisk.daily || aoRisk.kill || aoRisk.pause ? `<div class="pui-sub ao-risk-meta" data-ao-risk>${aoRisk.daily ? `<div data-ao-risk-line="daily">${esc(aoRisk.daily)}${aoRisk.meter ? ` <meter class="ao-meter" min="0" max="${esc(aoRisk.meter.max)}" value="${esc(aoRisk.meter.value)}" aria-label="Daily loss toward the limit"></meter>` : ""}</div>` : ""}` +
+        `${aoRisk.kill ? `<div data-ao-risk-line="kill">${esc(aoRisk.kill)}</div>` : ""}${aoRisk.pause ? `<div data-ao-risk-line="pause">${esc(aoRisk.pause)}</div>` : ""}</div>` : "") +
+      riskDetails + `</div>`;
     return focusHtml(priorityModel(ctx)) + agent + pos + risk;
   }
 
@@ -849,13 +891,15 @@
       return `<div class="pui-pos" data-pui-pos="${esc(card.symbol)}" data-position-id="${esc(card.position_id || "")}" data-pui-stage="${esc(L.stage)}">` +
         `<div class="pui-sym"><span>${esc(card.symbol)}</span><span class="pui-state">${esc(L.stage)}</span></div>` +
         (model.open ? `<div class="pui-kv"><span>Quantity</span><b>${esc(model.shares)}</b><span>Entry</span><b>${esc(model.entry)}</b><span>Current</span><b>${esc(model.current)}</b><span>P/L</span><b>${esc(model.pnl)}</b><span>Holding</span><b>${esc(model.holding)}</b></div>`
-                    : `<div class="pui-sub">${esc(card.line || agent.text)}</div>`) +
+                    : `<div class="pui-sub">${esc(card.key === "ENTERING" && aoCardStage(card) !== "SENT" ? `${agent.text}${card.shares != null ? ` · ${card.shares} share${Number(card.shares) === 1 ? "" : "s"}` : ""}` : card.line || agent.text)}</div>`) +   // Task AO M1: an unsent intent's row uses the shell's words
         `<div class="pui-kv pui-life"><span>Strategy</span><b>${esc(L.strategy)}</b><span>Entry reason</span><b>${esc(L.entryReason)}</b>` +
         (L.invalidation ? `<span>Risk / invalidation</span><b>${esc(L.invalidation)}${L.riskBudget ? ` · budget ${esc(L.riskBudget)}` : ""}</b>` : "") + (L.openedAt ? `<span>Holding since</span><b>${esc(day(L.openedAt))} ${esc(hm(L.openedAt))}</b>` : "") + `</div>` +
         (L.stage === "EXIT REQUIRED" || L.stage === "EXITING" ? `<div class="pui-line pui-warn" data-pui-exit>${esc(L.stage)}${L.exitReason ? ` · ${esc(L.exitReason)}` : ""}${L.brokerStatus ? ` · order ${esc(L.brokerStatus)}` : ""}</div>` : "") +
         (L.stage === "NEEDS ATTENTION" && L.attention ? `<div class="pui-line pui-bad">${esc(L.attention)}</div>` : "") +
         (L.whyHolding.length ? `<details class="pui-fold" data-pui-fold="holding"><summary>Why still holding?</summary><div class="pui-why-body">${L.whyHolding.map((l) => `<div>${esc(l)}</div>`).join("")}</div></details>` : "") +
-        `<div class="pui-sub">${esc(card.reason || "")}</div></div>`;
+        `<div class="pui-sub">${esc(card.reason || "")}</div>` +
+        // Task AO M2b (AO-8): a native button, so the card opens from the keyboard too; its click bubbles to the card's own listener (the same read a mouse click makes)
+        `<button type="button" class="pui-link ao-pos-open" aria-label="Details for ${esc(card.symbol)}">Details ▸</button></div>`;
     }).join("") + `</div>`;
   }
 
@@ -872,7 +916,7 @@
   function positionDetailsHtml(d) {
     const kv = (rows) => `<div class="pui-kv">${rows.map(([k, v]) => `<span>${esc(k)}</span><b>${esc(v == null || v === "" ? "—" : v)}</b>`).join("")}</div>`;
     const ev = (d.events || []).slice(-8).map((e) => `<li>${esc(hm(e.at))} · ${esc(words(e.kind))}${e.to_state ? ` → ${esc(words(e.to_state))}` : ""}${e.reason ? ` · ${esc(words(e.reason))}` : ""}</li>`).join("");
-    const intents = (d.intents || []).map((i) => `<li>${esc(i.intent_type)} ${esc(i.side)} ${esc(i.qty)} · ${esc(words(i.state))}${i.filled_qty ? ` · filled ${esc(i.filled_qty)} @ ${esc(i.filled_avg_price || "—")}` : ""}${i.broker_order_id ? ` · broker ${esc(String(i.broker_order_id).slice(0, 8))}` : ""}</li>`).join("");
+    const intents = (d.intents || []).map((i) => `<li>${esc(i.intent_type)} ${esc(i.side)} ${esc(i.qty)} · ${esc(words(i.state))}${esc(aoSendNote(i))}${i.filled_qty ? ` · filled ${esc(i.filled_qty)} @ ${esc(i.filled_avg_price || "—")}` : ""}${i.broker_order_id ? ` · broker ${esc(String(i.broker_order_id).slice(0, 8))}` : ""}</li>`).join("");
     return `<div class="pui-pos-details" data-pui-pos-details="${esc(d.symbol)}"><b>${esc(d.symbol)}</b> · ${esc(d.agent)}` +
       kv([["Setup state", d.setup], ["Demand", d.demand], ["Evidence", d.evidence], ["Exit monitoring", d.exit], ["Risk", d.risk], ["Position state", d.state], ["Invalidation level", d.invalidation]]) +
       `<div class="pui-sub">Broker orders and fills</div><ul>${intents || "<li>none</li>"}</ul><div class="pui-sub">Recent events</div><ul>${ev || "<li>none</li>"}</ul></div>`;
@@ -1170,7 +1214,7 @@
     const c = v.counts || {};
     return `<section class="pui-acct" data-pui-acct="LOADED" data-pui-acct-count="${esc(v.positions.length)}">${head}${fresh}${stale}` +
       `<table class="pui-table pui-acct-table"><thead><tr><th>Symbol</th><th>Qty</th><th>Avg entry</th><th>Current</th><th>Market value</th><th>Unrealized P/L</th><th>Managed by</th></tr></thead><tbody>${rows}</tbody></table>` +
-      `<div class="pui-sub">${esc(c.bot || 0)} bot-managed · ${esc(c.external || 0)} external (the bot never trades or exits these; they count toward the open-positions limit and block a bot entry in the same symbol)` +
+      `<div class="pui-sub">${esc(c.bot || 0)} bot-managed${c.bot_entry ? ` · ${esc(c.bot_entry)} bot entry in progress` : ""} · ${esc(c.external || 0)} external (the bot never trades or exits these; they count toward the open-positions limit and block a bot entry in the same symbol)` +
       `${c.needs_review ? ` · ${esc(c.needs_review)} need a look` : ""}.</div></section>`;
   }
 
@@ -1310,6 +1354,7 @@
     const r = a.risk || {}, g = r.gate || {};
     const orders = (a.orders || []).map((o) => ({ symbol: o.symbol, title: `${o.symbol} · ${o.type.toLowerCase()} ${o.side} ${o.qty} · ${o.state.replace(/_/g, " ").toLowerCase()}`,
       steps: (o.steps || []).map((s) => ({ at: s.at, kind: s.kind, label: s.label })) }));
+    (a.orders || []).forEach((aoRaw, aoIdx) => aoBotOrder(orders[aoIdx], aoRaw));        // Task AO M1 (AO-3): each order's send stage; an unsent attempt never reads "Sent to the broker"
     const pos = a.positions || {}, acct = pos.account || {};
     const external = acct.state === "LOADED" ? (acct.positions || []).filter((x) => !x.managed) : [];
     // Stage 6.10A: the auto-run POLICY (when Paper Auto may be armed) - shown apart from the current mode and from the mode the last cycle ran in
@@ -1340,7 +1385,8 @@
   }
   function botActivityHtml(m, open) {
     const o = open || {};
-    const fold = (id, title, body) => `<details class="pui-fold" data-pui-bot-fold="${id}"${o[id] ? " open" : ""}><summary data-pui-bot-summary="${id}">${title}</summary><div class="pui-bot-body">${body}</div></details>`;
+    const aoOrd = aoOrdersTitle(m.orders);                                              // Task AO M1 (AO-3): an intent that never reached the broker is not counted as an order
+    const fold = (id, title, body) => `<details class="pui-fold" data-pui-bot-fold="${id}"${o[id] ? " open" : ""}><summary data-pui-bot-summary="${id}">${id === "orders" && aoOrd.uncounted ? esc(aoOrd.title) : title}</summary><div class="pui-bot-body">${body}</div></details>`;
     const chip = (k, cls, label, text, attr) => `<div class="pui-bot-chip ${cls}" ${attr}><span class="pui-bot-k">${esc(k)}</span><b>${esc(label)}</b><span class="pui-sub">${esc(text)}</span></div>`;
     const dash = chip("Dashboard", m.dashboard.cls, m.dashboard.state === "CONNECTED" ? "Connected" : m.dashboard.state === "STALE" ? "Read failed" : m.dashboard.state === "DISCONNECTED" ? "Disconnected" : "Connecting", m.dashboard.text, `data-pui-dash="${esc(m.dashboard.state)}"`);
     if (!m.loaded) return `<section class="pui-bot" data-pui-bot="NOT_LOADED"><h3>Bot Activity</h3><div class="pui-bot-chips">${dash}${chip("Bot worker", "dim", "Unknown", "The bot's activity has not been read yet.", 'data-pui-worker="UNKNOWN"')}</div></section>`;
@@ -1364,7 +1410,7 @@
       `<span>Session health</span><b><span class="pui-badge ${f.cls}">${esc(f.label)}</span></b><span>Startup check</span><b data-pui-preflight>${esc(ar.preflight)}</b>` +
       `<span>Paper Auto (UTC)</span><b>${esc(f.paperAuto)}</b><span>Last disarm</span><b>${esc(f.disarm)}</b><span>Cycles</span><b>${esc(f.cycles)}</b>` +
       `<span>Candidates seen</span><b>${esc(f.candidates)}</b><span>READY</span><b>${esc(f.ready)}</b><span>Blocked</span><b>${esc(f.blocked)}</b>` +
-      `<span>Orders</span><b>${esc(f.orders)}</b><span>Positions</span><b>${esc(f.positions)}</b></div>` +
+      `<span>Order intents</span><b>${esc(f.orders)}</b><span>Positions</span><b>${esc(f.positions)}</b></div>` +
       (f.incidents.length ? rowsOf(f.incidents, (x) => `<li class="warn" data-pui-incident>${esc(x)}</li>`, "") : `<div class="pui-line" data-pui-incidents="none">Incidents: none.</div>`) +
       `<div class="pui-sub">${esc(f.text ? `${f.text} ` : "")}${esc(ar.text)} Operational health of the day's evidence only: not a strategy result.</div>`;
     return `<section class="pui-bot" data-pui-bot="${esc(w.state)}"><h3>Bot Activity</h3>` +
@@ -1538,6 +1584,11 @@
       { key: "outcome", label: "Outcome", text: outcome, cls: oc.code === "ORDER_INTENT" ? "ok" : "",
         sub: cl ? `Closest to READY: ${dfStr(cl.text) || [dfStr(cl.symbol), num(cl.unmet) != null ? `${num(cl.unmet)} unmet` : "", dfStr(cl.decision)].filter(Boolean).join(" · ")}` : "" },
     ];
+    // Task AO M1 (AO-3): orders_submitted is the backend's count of this cycle's intents with attempt_count >= 1 (decision_flow/view.py _summary); the attempt is
+    // recorded before the wire (execution/store.py record_entry_attempt), so an attempt that then ended NOT_SENT (class O3) is in it: the count stays the
+    // backend's, the words say what it counts
+    const aoOrders = items.find((aoX) => aoX.key === "orders");
+    if (aoOrders && (oi != null || os != null)) aoOrders.text = `${oi == null ? NA : oi} order intent${oi === 1 ? "" : "s"} · ${os == null ? "send attempts not reported" : `${os} send attempt${os === 1 ? "" : "s"} recorded`}`;
     return { id: dfStr(c.cycle_id), at: dfStr(c.at), when: etUtc(c.at_et, c.at, false), whenFull: etUtc(c.at_et, c.at, true), stale: !!c.stale, outcome: { code: dfStr(oc.code), text: outcome },
              counts, items };
   }
@@ -1593,6 +1644,10 @@
                    ["ready", "READY transitions", d.ready_transitions], ["watch", "WATCH transitions", d.watch_transitions], ["skipped_off", "Skipped · Paper Auto OFF", sk.count],
                    ["skipped_limit", "Skipped · entry limit", d.skipped_entry_limit], ["blocked", "Blocked", bl.count], ["intents", "Order intents", d.order_intents], ["orders", "Orders", d.orders],
                    ["fills", "Fills", d.fills]].map(([key, label, v]) => ({ key, label, value: n(v) }));
+    // Task AO M1 (AO-3): the day's "orders" is the backend's count of intents with attempt_count >= 1 (decision_flow/view.py, the day block); it includes
+    // attempts that ended NOT_SENT, so the label names what it counts
+    const aoAttempts = strip.find((aoX) => aoX.key === "orders");
+    if (aoAttempts) aoAttempts.label = "Send attempts";
     const ctl = dfObj(bl.labels), byCtl = Object.entries(dfObj(bl.by_control)).map(([k, v]) => `${dfStr(ctl[k]) || k} ${n(v)}`);
     const risk = Object.entries(dfObj(d.risk_states)).map(([k, v]) => `${SAFETY_TEXT[k] || cap(words(k))} ${n(v)}`);
     const spans = dfArr(pa.spans).map((s0) => { const s = dfObj(s0); return `${etClock(s.from_et, s.from)} → ${s.to && s.open !== true ? etClock(s.to_et, s.to) : "open"}`; });
@@ -1809,13 +1864,16 @@
     if (!el || holding()) return;
     if (state.barConfirm && !state.barNoLegacy && Date.now() - state.barPressAt >= 2000 && !q(LEGACY.stop)) state.barNoLegacy = true;   // 2 s after a press: no legacy Stop
     const ev = effView();
-    const bar = barModel({ scriptsMissing: scriptsMissing(), noLegacyStop: state.barNoLegacy, confirmHidden: state.barConfirmHidden, confirm: state.barConfirm, tabsDead: state.tabsDead,
+    const bar = barModel({ scriptsMissing: scriptsMissing(), noLegacyStop: state.barNoLegacy, confirmHidden: state.barConfirmHidden, confirm: state.barConfirm, tabsDead: state.tabsDead, ao: aoBarInputs(),
                            rc: rcStatus(), port: pagePort(), killShown: !!(ev.kill_switch && ev.kill_switch.active === true) });
+    const aoFocus = aoFocusSave(el);                                             // Task AO M2b (AO-8, FR-6): the focused control's key, kept across the rebuild
     setHtml(el, statusHtml(exec(), ev, { sysOpen: state.sysOpen, autoPending: state.autoPending, autoError: state.autoError, bar }));
     if (bar.confirm && !state.barConfirmChecked) {                                  // once, right after the confirmation renders: visibility, not only presence
       state.barConfirmChecked = true;
       if (!visibleEl(el.querySelector('[data-pui-confirm="stop-bar"]'))) { state.barConfirmHidden = true; renderStatus(); }
     }
+    aoFocusAfter("status", el, aoFocus);                                         // Task AO M2b: Cancel when the confirmation opens, focus back after a rebuild
+    aoModalClearance(el);                                                        // Task AO M2b (FR-7): the legacy detail modal starts below the bar
   }
   function renderCards() {
     const host = $("pui-cards");
@@ -1825,13 +1883,16 @@
     let position = null;
     if (card && card.position_id && state.posData) position = (state.posData.positions || []).find((p) => p.position_id === card.position_id) || null;
     loadRegistry(); loadFrozen();
+    aoRenderProposalLink();                                                      // Task AO M1 (D3): the Trade Review card's entry-intent line; no read
     if (state.whyOpen) loadTerminal(sym);                                        // the proposal's own blocker and the stored setup detail: on demand (Why? open), 10 s cache
     if (holding()) return;
+    const aoFocus = aoFocusSave(host);                                           // Task AO M2b (AO-8, FR-6): the focused control's key, kept across the rebuild
     setHtml(host, cardsHtml({ exec: exec(), safety: effView(), rc: rcStatus(), notSent: state.notSent, card, position, dom: readDom(), symbol: sym, limits: state.limits, avail: avail(), confirm: state.confirm,
                                  whyOpen: state.whyOpen, riskOpen: state.riskOpen, posOpen: state.posOpen, autoPending: state.autoPending, autoError: state.autoError,
                                  registry: state.registry, terminal: (state.terminal[sym] || {}).data || null, frozen: state.frozen, techOpen: state.techOpen,
                                  account: (state.botAct && state.botAct.positions && state.botAct.positions.account) || state.acctPos || null,   // Stage 6.8
                                  unified: state.unified }));                                                                                   // Stage 6.9
+    aoFocusAfter("cards", host, aoFocus);                                        // Task AO M2b: Cancel when a confirmation opens, focus back after a rebuild
   }
   // Stage 6.1.2 read-only loaders: the registry and the frozen controls once per page, the terminal state of the active ticker only while Why? is open
   // a failed read is read again at most once a minute (never a 2 s poll)
@@ -1978,9 +2039,12 @@
     const positions = (state.posData && state.posData.positions) || [];
     const rows = positionCards(exec(), positions, state.posData && state.posData.events, strategyName());
     const closed = positions.filter((p) => p.state === "CLOSED").length;
+    const aoFocus = aoFocusSave(host);                                           // Task AO M2b (AO-8): the focused control's key, kept across the 30 s rebuild
     host.innerHTML = `<h2>Positions</h2>` + (state.error ? `<div class="pui-bad">${esc(state.error)}</div>` : "") + positionsHtml(rows) + `<div class="pui-group-label" data-pui-group="PAPER">PAPER — ALPACA</div>` + accountPositionsHtml(state.acctPos, state.acctPosError) +
       robinhoodHtml(state.unified, state.unifiedError) + unifiedHtml(state.unified, state.unifiedError) + `<div id="pui-pos-detail"></div>` +
       `<details class="pui-fold" data-pui-closed-fold><summary>Closed paper trades (${closed})</summary>${closedHtml(positions, strategyName(), state.limits)}</details>`;
+    aoRestoreFolds(host);                                                        // Task AO M2a (AO-1): a fold the user opened stays open across the 30 s rebuild
+    aoFocusAfter("positions", host, aoFocus);                                    // Task AO M2b: focus back on the same control if the rebuild dropped it
     if (state.posDetails) renderPositionDetails(state.posDetails);
   }
   async function openPosition(symbol, positionId) {
@@ -2014,9 +2078,12 @@
     if (!host || !state.actData) return;
     const today = (exec() && exec().scheduler && exec().scheduler.market && exec().scheduler.market.session_date) || new Date().toISOString().slice(0, 10);
     const legacy = $("pui-legacy-alerts");                                       // held before the rebuild: on a re-render it sits in the old fold, which the rebuild detaches
+    const aoFocus = aoFocusSave(host);                                           // Task AO M2b (AO-8): the focused control's key, kept across the rebuild
     host.innerHTML = activityHtml(state.actData.src, exec(), state.actData.fv, today, { safety: effView(), filter: state.filter });
     const fold = host.querySelector("[data-pui-alerts-fold]");
     if (fold && legacy) fold.appendChild(legacy);
+    aoRestoreFolds(host);                                                        // Task AO M2a (AO-1): a fold the user opened stays open across the 30 s rebuild
+    aoFocusAfter("activity", host, aoFocus);                                     // Task AO M2b: focus back on the same control if the rebuild dropped it
   }
 
   function labViews() { return [...document.querySelectorAll("#sl-subnav [data-sfv]")].map((b) => ({ view: b.dataset.sfv, label: b.textContent.trim() })).filter((v) => v.view && v.label); }
@@ -2121,9 +2188,11 @@
     renderStatus();
   }
   function closeBarConfirm() { state.barConfirm = false; clearTimeout(state.barTimer); state.barTimer = null; }
-  function go(section) {
+  function go(section, aoHow) {
     const nav = NAV.find((n) => n.id === section) || NAV[0];
+    const aoPrev = state.section;                                                // Task AO M2a (AO-1): null before the first navigation
     state.section = nav.id;
+    aoPushHash(nav.id, aoHow, aoPrev);                                           // Task AO M2a (AO-1): a user's move adds a history entry first (the title below lands on it)
     openLegacy(nav.host);
     state.tabsDead = activeLegacyTab() !== nav.host;                             // review N-M1: a flag set here and at the bar's press, never a per-tick comparison
     syncNav();
@@ -2137,7 +2206,7 @@
   function openRoute(route) {
     if (!route) return false;
     if (route.filter) state.filter = route.filter;
-    go(route.section);
+    go(route.section, "replace");                                                // Task AO M2a (AO-1): deep links, typed hashes and Back / Forward rewrite the entry
     if (route.more) openMore(route.more);
     return true;
   }
@@ -2152,11 +2221,13 @@
       crumb.innerHTML = legacyName ? `${esc(legacyName.trim())} · <button type="button" data-pui-back>Back to MORE</button>` : "";
     }
     document.body.dataset.puiSection = section;
+    aoSyncNav(section);                                                          // Task AO M2a (AO-1): the document title follows the section shown
   }
 
   function tick() {
     try { renderStatus(); } catch (e) { state.statusError = String((e && e.message) || e); }   // the status bar first (design 3.4); its failure never stops the cards below
     observeBot();
+    aoTick();                                                                    // Task AO M2a: never throws; memory reads (Paper Bot read times, the title's ticker), then P1's chart step, which can reach the chart's one history read (aoChartTick)
     if (activeLegacyTab() === "trader") { if (ensureTradeCards()) { renderCards(); renderChart(); renderDiag(); } if (ensureBotActivity()) loadBotActivity(); loadUnified(); if (ensureDecision()) loadDecision(); }   // + Stage 6.10C
   }
   // Stage 6.9: GET /api/unified-portfolio (Robinhood is read at most once per ROBINHOOD_PORTFOLIO_TTL_SECONDS on the server) - every 30 s on TRADE, on demand on POSITIONS
@@ -2389,6 +2460,9 @@
     if (route) openRoute(route);
     else if (location.hash || (already && already !== "overview")) { state.section = HOST_OF[already] || "more"; syncNav(); } else go(DEFAULT);
     window.addEventListener("hashchange", () => { const r = routeFor(location.hash); if (r && r.section !== state.section) openRoute(r); });
+    window.addEventListener("popstate", () => { const aoR = routeFor(location.hash); if (aoR && aoR.section !== aoShownSection()) openRoute(aoR); });   // Task AO M2a (AO-1): Back / Forward
+    aoMount();                                                                   // Task AO M2a (AO-1): other modules' tab switches, the title, folds; listeners only, never throws
+    aoMountKeys();                                                               // Task AO M2b (AO-8): Escape, Alt+1..4, the keyboard press hold, the opener; listeners, then M2c's help button and closed panel
     tick();
     state.fetchTimer = setInterval(() => { if (state.section === "positions" && activeLegacyTab() === "paper") loadPositions(); if (state.section === "activity" && activeLegacyTab() === "alerts") loadActivity(); }, 30000);
     } catch (e) { failed = e; state.mountError = String((e && e.message) || e); if (G.console) G.console.error("product shell: mount failed; the status bar keeps running", e); }
@@ -2487,6 +2561,1767 @@
   }
   // <<< Engine health visibility, Stage 6.10D
 
+  // Task AO M1 (AO-3, AO-6), execution-state accuracy (DESIGN_AO_TRADING_TERMINAL_UI.md). Display only: every value comes from a payload this page already
+  // holds; nothing is read, sent, stored or decided here. Every name starts with "ao": the XSS-01 walk (tests/frontend/xss01_app_js.test.cjs N15) follows
+  // names across the module, so these helpers stay off its list, and each value they return reaches the page through esc() or textContent. Function
+  // declarations only (hoisted), so nothing here is read before the module has finished loading.
+  //
+  // How far one intent got, from its stored fields (an intents row, a card's details.intent). execution/service.py _submit records the attempt
+  // (attempt_count 1 and submitted_at) before the wire, and an attempt whose request never left the machine (outcome class O3) ends NOT_SENT.
+  // RECORDED: no attempt. ATTEMPTED: an attempt, no broker answer yet. SENT: the broker answered (SUBMITTED, PARTIALLY_FILLED, FILLED, CANCELED,
+  // REJECTED). NOT_SENT: the backend's own verdict. UNKNOWN: reconciliation required, FAILED or no state.
+  function aoSendStage(aoI) {
+    const aoState = String((aoI && aoI.state) || "");
+    if (aoState === "NOT_SENT") return "NOT_SENT";
+    if (["SUBMITTED", "PARTIALLY_FILLED", "FILLED", "CANCELED", "REJECTED"].includes(aoState)) return "SENT";
+    if (aoState !== "PENDING") return "UNKNOWN";
+    const aoN = num(aoI.attempt_count);
+    return (aoN != null ? aoN > 0 : !!aoI.submitted_at) ? "ATTEMPTED" : "RECORDED";
+  }
+  // an ENTERING card (the Paper Bot status cards): its open intent (details.intent) decides; without one, execution/engine.py internal_state does
+  // (ENTRY_SUBMITTED and ENTRY_PARTIAL: the broker answered; ENTRY_PENDING: no broker answer yet)
+  function aoCardStage(aoCard) {
+    const aoI = aoCard && aoCard.details && aoCard.details.intent;
+    if (aoI && aoI.state) return aoSendStage(aoI);
+    return aoCard && (aoCard.state === "ENTRY_SUBMITTED" || aoCard.state === "ENTRY_PARTIAL") ? "SENT" : "UNKNOWN";
+  }
+  // the AGENT entry of an ENTERING card: the "Order submitted" words only once the broker answered
+  function aoEnteringKey(aoCard) {
+    const aoStage = aoCardStage(aoCard);
+    return aoStage === "SENT" ? "ENTERING" : aoStage === "ATTEMPTED" ? "ENTERING_ATTEMPTED" : aoStage === "UNKNOWN" ? "ENTERING_OPEN" : "ENTERING_RECORDED";
+  }
+  // a POSITIONS detail row of an intent no broker has answered: what it is, after its state word
+  function aoSendNote(aoI) {
+    const aoStage = aoSendStage(aoI);
+    return aoStage === "RECORDED" ? " · recorded, not sent" : aoStage === "ATTEMPTED" ? " · send attempt recorded, no broker answer yet" : "";
+  }
+  // Bot Activity orders: each row's send stage from its state and the backend's own "Sent to the broker" step (execution/activity.py orders() writes it
+  // whenever submitted_at is set, and submitted_at is recorded before the wire). For a NOT_SENT or still PENDING intent that step reads as a recorded
+  // attempt, never as sent. botActivityModel annotates its own model rows with this
+  function aoBotOrder(aoO, aoRaw) {
+    if (!aoO || !aoRaw) return;
+    const aoSteps = Array.isArray(aoO.steps) ? aoO.steps : [];
+    const aoSentStep = aoSteps.find((aoS) => aoS && aoS.kind === "LOCAL" && aoS.label === "Sent to the broker") || null;
+    aoO.aoStage = aoSendStage({ state: aoRaw.state, submitted_at: !!aoSentStep });
+    // QA-M01-08: RECONCILIATION_REQUIRED (and FAILED) rows have no known broker answer either; only a broker-answered row keeps "Sent to the broker"
+    const aoLabel = aoO.aoStage === "NOT_SENT" ? "Send attempt recorded · not sent" : aoO.aoStage === "ATTEMPTED" ? "Send attempt recorded · no broker answer yet"
+      : aoO.aoStage === "UNKNOWN" ? "Send attempt recorded · broker answer unknown" : "";
+    if (aoLabel && aoSentStep) aoO.steps = aoSteps.map((aoS) => (aoS === aoSentStep ? Object.assign({}, aoS, { label: aoLabel }) : aoS));
+  }
+  // the Bot Activity Orders fold: only rows the broker answered are counted as orders; intents not sent and attempts without a known broker answer are
+  // named apart (QA-M01-08); with none, the title stays as it was
+  function aoOrdersTitle(aoList) {
+    const aoAll = Array.isArray(aoList) ? aoList : [];
+    const aoNot = aoAll.filter((aoO) => aoO && (aoO.aoStage === "NOT_SENT" || aoO.aoStage === "RECORDED")).length;
+    const aoOpen = aoAll.filter((aoO) => aoO && (aoO.aoStage === "ATTEMPTED" || aoO.aoStage === "UNKNOWN")).length;
+    const aoParts = [aoNot ? `${aoNot} intent${aoNot === 1 ? "" : "s"} not sent` : "", aoOpen ? `${aoOpen} without a broker answer` : ""].filter(Boolean);
+    return { uncounted: aoNot + aoOpen, title: `Orders (${aoAll.length - aoNot - aoOpen})${aoParts.length ? ` · ${aoParts.join(" · ")}` : ""}` };
+  }
+  // the TRADE Agent card: the executor's own latest result for one ticker, from the Bot Activity payload this page already polls (tickers: the newest
+  // persisted entry evaluation, ENTRY_INTENT, BLOCKED or SKIPPED with the controls' own words, or the setup state when the executor did not evaluate it).
+  // It stands above the page's own pre-check (blockerModel), which re-derives some of the executor's rules. QA-M01-07: a setup-state row is headed
+  // "Setup state:" and shows its sentence on the card; an ENTRY_INTENT row reads "Entry intent" with the intent's state words (the backend says "Entry order")
+  // M2b (Final Review m2a5 L-3): an old read is last known by ENGINE's rule (a failed read, or one over 30 s old), not only on error; aoNow defaults to the clock
+  function aoExecutorResult(aoAct, aoConn, aoSym, aoNow) {
+    const aoHead = "Executor's own result:";
+    if (!aoAct || typeof aoAct !== "object") return { key: "NOT_LOADED", head: aoHead, label: "Not loaded", text: "Bot Activity has not been read on this page yet.", title: "", when: "" };
+    const aoOkAt = aoConn ? num(aoConn.okAt) : null, aoT = num(aoNow) != null ? Number(aoNow) : Date.now();
+    const aoStale = aoConn && aoConn.error ? "last Bot Activity read failed; this is the earlier read"
+      : aoOkAt != null && aoT - aoOkAt > 30000 ? "last known: the Bot Activity read is over 30 s old" : "";
+    const aoRow = (Array.isArray(aoAct.tickers) ? aoAct.tickers : []).find((aoT) => aoT && aoT.symbol === aoSym) || null;
+    if (!aoRow) return { key: "NONE", head: aoHead, label: "No result", text: `No executor row for ${aoSym || "this ticker"} in the Bot Activity read.`, title: "", when: aoStale };
+    const aoScope = aoRow.scope || (["ENTRY_INTENT", "BLOCKED", "SKIPPED"].includes(aoRow.status) ? "CYCLE" : "SETUP");
+    const aoWhen = aoScope === "SETUP" ? `setup checked ${hms(aoRow.checked_at || aoRow.at)} UTC`
+      : `evaluated ${hms(aoRow.evaluated_at || aoRow.at)} UTC${aoScope === "LATEST_CYCLE" ? " · latest cycle" : aoScope === "EARLIER_CYCLE" ? " · earlier cycle, not re-evaluated since" : ""}`;
+    const aoIntent = aoRow.status === "ENTRY_INTENT", aoText = String(aoRow.text || "");
+    return { key: String(aoRow.status || "UNKNOWN"), head: aoScope === "SETUP" ? "Setup state:" : aoHead, label: aoIntent ? "Entry intent" : String(aoRow.label || words(aoRow.status) || "—"),
+             text: aoIntent ? aoText.replace(/^Entry order: /, "") : aoText, title: aoText, when: [aoWhen, aoStale].filter(Boolean).join(" · ") };
+  }
+  // QA-M01-03: the exit side of an EXITING card. The position's open EXIT intent (details.open_intent) decides, through aoSendStage; with none, no exit
+  // order is working (execution/service.py hands an exit that ended NOT_SENT, REJECTED or CANCELED back to EXIT_REQUIRED) and the newest EXIT_NOT_DONE
+  // event names how the last attempt ended; a position marked EXIT_SUBMITTED with no open intent has an unknown order state; a card without the
+  // detail is not reported. Stages: NONE, RECORDED, ATTEMPTED, UNKNOWN, SENT, PARTIAL, UNREPORTED
+  function aoExitModel(aoCard) {
+    const aoD = aoCard && aoCard.details && typeof aoCard.details === "object" ? aoCard.details : null;
+    if (!aoD || !("open_intent" in aoD)) return { stage: "UNREPORTED", state: "", last: "" };
+    const aoI = aoD.open_intent && aoD.open_intent.intent_type === "EXIT" ? aoD.open_intent : null;
+    const aoEnded = ["NOT_SENT", "REJECTED", "CANCELED", "FAILED"], aoState = aoI ? String(aoI.state || "") : "";
+    if (aoI && !aoEnded.includes(aoState)) {
+      const aoStage = aoSendStage(aoI);
+      return { stage: aoStage === "SENT" ? (aoState === "PARTIALLY_FILLED" ? "PARTIAL" : "SENT") : aoStage, state: aoState, last: "" };
+    }
+    const aoNewest = (Array.isArray(aoD.events) ? aoD.events : []).filter((aoE) => aoE && aoE.kind === "EXIT_NOT_DONE")
+      .reduce((aoA, aoE) => (!aoA || String(aoE.at || "") >= String(aoA.at || "") ? aoE : aoA), null);
+    const aoLast = aoI ? aoState : aoNewest ? String(aoNewest.reason || "").replace(/^exit intent /i, "").toUpperCase() : "";
+    return { stage: !aoI && aoD.position_state === "EXIT_SUBMITTED" ? "UNKNOWN" : "NONE", state: aoState, last: aoEnded.includes(aoLast) ? aoLast : "" };
+  }
+  // the EXITING card's setup lines (line, sub) for an exit model
+  function aoExitLines(aoM) {
+    const aoLast = { NOT_SENT: "the last exit attempt was not sent", REJECTED: "the broker rejected the last exit order", CANCELED: "the last exit order was canceled",
+                     FAILED: "the last exit attempt failed" }[aoM && aoM.last] || "";
+    switch (aoM && aoM.stage) {
+      case "SENT": return { line: "Exit in progress", sub: "Exit order submitted · waiting for the fill" };
+      case "PARTIAL": return { line: "Exit in progress", sub: "Exit order partly filled · waiting for the rest" };
+      case "RECORDED": return { line: "Exit required", sub: "Exit intent recorded · not sent to the broker yet" };
+      case "ATTEMPTED": return { line: "Exit attempt recorded", sub: "No broker answer yet" };
+      case "UNKNOWN": return { line: "Exit attempt recorded", sub: aoM.state === "RECONCILIATION_REQUIRED" ? "Broker answer unknown · reconciliation required" : "Broker answer unknown" };
+      case "NONE": return { line: "Exit required", sub: `No exit order working${aoLast ? ` · ${aoLast}` : ""}` };
+      default: return { line: "Exit required", sub: "Exit order state not reported" };
+    }
+  }
+  // the Trade Review card: an ENTRY intent this page already holds with the card's proposal_id (a card's open or last intent from the Paper Bot status,
+  // ACTIVITY's intents, the POSITIONS detail's intents); the newest stored update wins. An EXIT intent carries the same proposal_id and never counts.
+  // The proposal itself stays NOT SUBMITTED: Paper Auto recorded an intent from it
+  function aoProposalLink(aoPid, aoSources) {
+    if (!aoPid) return null;
+    let aoBest = null;
+    for (const aoList of aoSources || []) {
+      for (const aoI of Array.isArray(aoList) ? aoList : []) {
+        if (!aoI || aoI.intent_type !== "ENTRY" || aoI.proposal_id !== aoPid) continue;
+        if (!aoBest || String(aoI.updated_at || "") > String(aoBest.updated_at || "")) aoBest = aoI;
+      }
+    }
+    if (!aoBest) return null;
+    const aoStage = aoSendStage(aoBest);
+    const aoWhat = aoStage === "RECORDED" ? "recorded, not sent" : aoStage === "ATTEMPTED" ? "send attempt recorded, no broker answer yet" : aoStage === "NOT_SENT" ? "not sent"
+      : words(aoBest.state) || "state not reported";
+    return { stage: aoStage, state: String(aoBest.state || ""), text: `Paper Auto recorded an entry intent from this proposal (${aoWhat}${aoBest.updated_at ? `, updated ${hm(aoBest.updated_at)} UTC` : ""}).` };
+  }
+  // the line on the page: under the card's status line, kept in place across the Trader View's re-renders of #tv-proposal (a MutationObserver on its
+  // children and the 2 s TRADE tick); textContent only, no markup, no read
+  function aoRenderProposalLink() {
+    if (typeof document === "undefined") return;
+    const aoBox = q("#tv-proposal");
+    if (!aoBox) return;
+    if (!state.aoPropObserver && typeof MutationObserver === "function") {
+      state.aoPropObserver = new MutationObserver(() => aoRenderProposalLink());
+      state.aoPropObserver.observe(aoBox, { childList: true });
+    }
+    const aoActions = aoBox.querySelector(".tv-prop-actions"), aoStatus = aoBox.querySelector(".tv-prop-status"), aoE = exec();
+    const aoCards = ((aoE && aoE.cards) || []).flatMap((aoC) => [aoC && aoC.details && aoC.details.intent, aoC && aoC.details && aoC.details.open_intent]);
+    const aoLink = aoActions && aoStatus ? aoProposalLink(aoActions.dataset.proposalId, [aoCards, state.actData && state.actData.src && state.actData.src.intents,
+                                                                                     state.posDetails && state.posDetails.intents]) : null;
+    let aoEl = aoBox.querySelector("[data-pui-prop-link]");
+    if (!aoLink) { if (aoEl) aoEl.remove(); return; }
+    if (!aoEl) { aoEl = document.createElement("div"); aoEl.className = "ao-prop-link"; aoEl.dataset.puiPropLink = ""; }
+    if (aoEl.previousElementSibling !== aoStatus) aoStatus.insertAdjacentElement("afterend", aoEl);
+    if (aoEl.dataset.puiPropLink !== aoLink.state) aoEl.dataset.puiPropLink = aoLink.state;
+    if (aoEl.textContent !== aoLink.text) aoEl.textContent = aoLink.text;
+  }
+  // Task AO M1: end of the execution-state accuracy helpers
+
+  // Task AO M2a (AO-1 layout, AO-5 risk and health visibility; DESIGN_AO_TRADING_TERMINAL_UI.md). Display only: every value comes from state this page
+  // already holds (Trader View, Risk Controls, Paper Bot, the Bot Activity payload). Nothing here sends a request, opens or switches a subscription, starts a
+  // timer that reads a server, sets state.section (go() alone sets it, so every loader and the 30 s refresh keep their conditions) or activates a control.
+  // Function declarations only (hoisted: mount() can run while the module loads), "ao" names only (the XSS-01 walk follows names), every value reaches the
+  // page through esc() or textContent, and the status-bar part is wrapped so it can never throw into renderStatus / statusHtml.
+  //
+  // the page's own AO state: one object, created on first use, outside the module's `state` literal
+  function aoStore() {
+    if (!aoStore.v) aoStore.v = { folds: {}, pbErrAt: null, titleBase: null, mounted: false, opener: {}, open: {} };   // M2b: a confirmation's opener, open flags
+    return aoStore.v;
+  }
+
+  // ---- AO-1 section history, title, folds ----
+  // a user's move between sections pushes a history entry; the first navigation, a deep link, a typed hash and Back / Forward add none: go()'s own
+  // replaceState line rewrites the current entry, as before (so #paper still becomes #activity in place); the same hash never adds an entry
+  function aoHashStep(aoId, aoHow, aoPrev, aoHashNow) {
+    if (aoHow === "replace" || aoPrev == null) return "replace";
+    return aoHashNow === `#${aoId}` ? "replace" : "push";
+  }
+  function aoPushHash(aoId, aoHow, aoPrev) {
+    try {
+      const aoH = G.history;
+      if (!aoH || typeof aoH.pushState !== "function" || typeof location === "undefined") return;
+      if (aoHashStep(aoId, aoHow, aoPrev, location.hash) === "push") aoH.pushState(null, "", `#${aoId}`);
+    } catch (aoE) { /* display only */ }
+  }
+  // the section the page shows: the active legacy tab's section (syncNav's rule); state.section keeps its own meaning. Back / Forward compare with it
+  // (mount()'s popstate line, the one AO line that navigates: the hashchange rule, so a Back after a cross-navigation still routes)
+  function aoShownSection() { const aoTab = activeLegacyTab(); return HOST_OF[aoTab] || (aoTab ? "more" : state.section); }
+  // a legacy tab switched by another module (the status bar's Emergency Stop opening TRADE, Trader View's Research action, a setup alert): only what is shown
+  // follows, the address bar (a new entry) and the title; the active nav item already follows through syncNav. A tab that did not switch (no app.js) moved nothing
+  function aoCrossNavStep(aoClicked, aoActive, aoShown, aoHashNow) {
+    if (!aoClicked || aoClicked !== aoActive || !aoShown) return null;
+    return aoHashNow === `#${aoShown}` ? null : `#${aoShown}`;
+  }
+  function aoCrossNav(aoTab) {
+    try {
+      const aoShown = aoShownSection();
+      if (aoCrossNavStep(aoTab, activeLegacyTab(), aoShown, location.hash)) aoPushHash(aoShown, "push", aoShown);
+      aoTitleSync(aoShown);
+    } catch (aoE) { /* display only */ }
+  }
+  function aoOnTabClick(aoE) {
+    const aoTab = aoE && aoE.currentTarget && aoE.currentTarget.dataset ? aoE.currentTarget.dataset.tab : null;
+    setTimeout(() => aoCrossNav(aoTab), 0);                                    // after app.js switched the tab and syncNav ran (registered first)
+  }
+  // the document title: the section shown, the ticker on TRADE, the legacy workspace under MORE, then the page's own title
+  function aoTitle(aoSection, aoSym, aoLegacy, aoBase) {
+    const aoNav = NAV.find((aoN) => aoN.id === aoSection);
+    const aoParts = [aoNav ? aoNav.label : null, aoSection === "trade" ? aoSym : null, aoSection === "more" ? aoLegacy : null, aoBase || "Stock Agent Dashboard"];
+    return aoParts.filter((aoP) => aoP != null && String(aoP).trim() !== "").map((aoP) => String(aoP).trim()).join(" · ");
+  }
+  function aoTitleSync(aoSection) {
+    try {
+      if (typeof document === "undefined") return;
+      const aoS = aoStore();
+      if (aoS.titleBase == null) aoS.titleBase = document.title || "Stock Agent Dashboard";
+      const aoSec = aoSection || aoShownSection(), aoTab = activeLegacyTab();
+      const aoLegacy = aoSec === "more" && aoTab && !HOST_OF[aoTab] ? ((legacyTab(aoTab) || {}).textContent || "") : "";
+      const aoNext = aoTitle(aoSec, aoSec === "trade" ? activeSymbol() : null, aoLegacy, aoS.titleBase);
+      if (document.title !== aoNext) document.title = aoNext;
+    } catch (aoE) { /* display only */ }
+  }
+  function aoSyncNav(aoSection) { aoTitleSync(aoSection); aoNavAria(aoSection); }
+  // the folds the 30 s POSITIONS and ACTIVITY rebuilds replace (closed paper trades, each position's Why still holding?, the legacy alert lists): one opened by
+  // the user is open again after each rebuild; the state lives in this page only
+  function aoFoldKey(aoD) {
+    if (!aoD || !aoD.dataset) return null;
+    if (aoD.dataset.puiClosedFold !== undefined) return "closed";
+    if (aoD.dataset.puiAlertsFold !== undefined) return "alerts";
+    if (aoD.dataset.puiFold === "holding") {
+      const aoCard = typeof aoD.closest === "function" ? aoD.closest("[data-pui-pos]") : null;
+      return aoCard && aoCard.dataset ? `holding:${aoCard.dataset.positionId || aoCard.dataset.puiPos || ""}` : null;
+    }
+    return null;
+  }
+  function aoOnFoldToggle(aoE) {
+    try { const aoK = aoFoldKey(aoE && aoE.target); if (aoK) aoStore().folds[aoK] = !!aoE.target.open; } catch (aoErr) { /* display only */ }
+  }
+  function aoRestoreFolds(aoHost) {
+    try {
+      if (!aoHost || typeof aoHost.querySelectorAll !== "function") return;
+      const aoFolds = aoStore().folds;
+      for (const aoD of aoHost.querySelectorAll("details")) { const aoK = aoFoldKey(aoD); if (aoK && aoFolds[aoK] === true && !aoD.open) aoD.open = true; }
+    } catch (aoE) { /* display only */ }
+  }
+  // the wiring: other modules' tab switches, the fold toggles, the first title; listeners only (no timer, no read, nothing that navigates)
+  function aoMount() {
+    try {
+      const aoS = aoStore();
+      if (aoS.mounted || typeof document === "undefined") return;
+      aoS.mounted = true;
+      document.querySelectorAll(".tab-btn").forEach((aoB) => aoB.addEventListener("click", aoOnTabClick));
+      for (const aoId of ["pui-positions", "pui-activity"]) { const aoEl = $(aoId); if (aoEl) aoEl.addEventListener("toggle", aoOnFoldToggle, true); }
+      aoTitleSync();
+    } catch (aoE) { /* display only: the shell works without these */ }
+  }
+  // the 2 s tick's AO part: in-memory reads (the Paper Bot read times, the title's ticker), then the chart step (Task AO P1), whose paint callback can start
+  // the chart's one history read (one GET per symbol switch, only while the symbol has no cached history, no read in flight and no failure)
+  function aoTick() {
+    try { aoTrackPaperBot(Date.now()); aoTitleSync(); } catch (aoE) { /* display only */ }
+    aoPfTick();                                                                  // Task AO P2: the portfolio overview on POSITIONS, rebuilt only when its in-memory inputs changed; never throws, reads nothing
+    aoChartTick();                                                               // Task AO P1: the chart header, legend and states; once per symbol switch, its history read
+  }
+
+  // ---- AO-5 risk and health visibility ----
+  // the status bar's inputs: in-memory reads only, no request (Trader View's own state, the Bot Activity payload and its read, the Paper Bot read times)
+  function aoBarInputs() {
+    try {
+      aoTrackPaperBot(Date.now());                                               // Final Review m2a3 L-3: the failure's time is noted before the first render shows it
+      const aoTv = tvState(), aoPb = G.PaperBot && G.PaperBot.state ? G.PaperBot.state : null, aoS = aoStore(), aoRc = rcStatus();
+      const aoLast = aoTv && aoTv.lastCandle ? Number(aoTv.lastCandle.time) : NaN;
+      // Final Review m2a4 L-4: when this page first saw TRADE open with no ticker chosen (AO's own store, noted on each render; no timer)
+      if (aoTv && aoTv.visible && !aoTv.active) { if (aoS.feedStartAt == null) aoS.feedStartAt = Date.now(); } else aoS.feedStartAt = null;
+      return { tv: aoTv ? { active: aoTv.active || null, visible: !!aoTv.visible, connState: aoTv.connState || null, lastTime: isFinite(aoLast) ? aoLast : null, subscribed: aoTv.subscribed || null,
+                            candles: typeof aoTv.candles === "number" ? aoTv.candles : null, pendingCandles: !!(aoTv.pending && aoTv.pending.candles), pendingSince: state.pendingSince,
+                            quote: aoQuoteLabel(), startingSince: aoS.feedStartAt } : null,
+               act: state.botAct || null, conn: state.botConn || null,
+               // polled: paper_bot.js's 10 s timer runs only once TRADE has mounted its panel (paper_bot.js mount); before that POSITIONS reads it (loadPositions)
+               pb: aoPb ? { data: !!aoPb.data, error: aoPbReadFailed(aoPb.error) ? aoPb.error : null, errAt: aoS.pbErrAt, polled: aoPb.timer != null, seenAt: aoS.pbSeenAt == null ? null : aoS.pbSeenAt } : null,
+               // the full risk read's own freshness inputs, as risk_controls.js status() exposes them (Final Review m2a4 FR4-M1; see aoRiskFullFresh)
+               rc: aoRc ? { lastGoodAt: aoRc.lastGoodAt, error: aoRc.error, now: aoRc.now, latchKill: aoRc.latchKill, uncertain: aoRc.uncertain } : null,
+               preempting: !!(aoRc && aoRc.preempting), now: Date.now() };
+    } catch (aoE) { return null; }
+  }
+  // the quote state Trader View shows for its active ticker (trader_render.js quoteView: "" when OK, LOADING, INVALID SYMBOL, NO DATA after the server's
+  // UNKNOWN_SYMBOL, FEED UNAVAILABLE after MARKET_UNAVAILABLE or a feed error), read from its own status element; null without the element
+  function aoQuoteLabel() {
+    const aoQ = typeof document === "undefined" ? null : $("tv-qstate");
+    return aoQ ? String(aoQ.textContent || "").trim() : null;
+  }
+  // only a failed status READ (paper_bot.js refresh) makes the Paper Bot data last known; a failed Enable / Stop New Trades action is not a read failure
+  function aoPbReadFailed(aoErr) { return typeof aoErr === "string" && aoErr.indexOf("Paper bot status unavailable") === 0; }
+  // the Paper Bot panel keeps its last data when a read fails (paper_bot.js refresh) and stamps no time: this page notes when the current failure was first seen.
+  // Only new data clears it: an empty error (a read or an action that succeeded), or a data object other than the one the failure kept (paper_bot.js
+  // replaces state.data on every successful read and on an action's status reply, and keeps the same object when a read or an action fails). So a failed
+  // action after a failed read keeps the data last known and the note's time (Final Review m2a3 L-3), a read that succeeded followed by a failed action in
+  // one render gap clears it (QA m2a4 I-3: the data is that read's), and a failed action alone never sets it (FR-4)
+  function aoTrackPaperBot(aoNow) {
+    const aoPb = G.PaperBot && G.PaperBot.state ? G.PaperBot.state : null, aoS = aoStore();
+    if (!aoPb) return;
+    // M2b (Final Review m2a5 L-2): when this page first saw the current data object, AO's own observation (shown as "seen at", never "read at")
+    if (aoPb.data && aoPb.data !== aoS.pbSeenData) { aoS.pbSeenData = aoPb.data; aoS.pbSeenAt = aoNow; }
+    if (aoPbReadFailed(aoPb.error)) {
+      if (aoS.pbErrAt == null || aoPb.data !== aoS.pbErrData) { aoS.pbErrAt = aoNow; aoS.pbErrData = aoPb.data; }   // a new failure over newer data: its own time
+      return;
+    }
+    if (!aoPb.error || aoPb.data !== aoS.pbErrData) { aoS.pbErrAt = null; aoS.pbErrData = null; }
+  }
+  function aoUtc(aoSec) { const aoD = new Date(Number(aoSec) > 1e12 ? Number(aoSec) : Number(aoSec) * 1000); return isNaN(aoD.getTime()) ? "" : `${aoD.toISOString().slice(11, 16)} UTC`; }
+  // the market-feed cue in every section, from Trader View's own state. Outside TRADE the page unsubscribes (trader_view.js deactivate), so no new data
+  // arrives there. It never claims data is flowing: Trader View's "subscribed" means the subscribe message was SENT, not accepted, so a connected,
+  // subscribed stream reads FEED CONNECTED (neutral, main's own word). It says more only from what Trader View already shows: the server's UNKNOWN_SYMBOL
+  // (NO DATA) or MARKET_UNAVAILABLE (FEED UNAVAILABLE) for the active ticker, or no candles once the chart's own loading grace (PENDING_GRACE_MS) has passed.
+  // No age is computed: Trader View holds no server time (AO-2's freshness strip owns the data age; design section 6). Callers without a field are not judged
+  function aoFeedModel(aoTv, aoNow) {
+    if (!aoTv || typeof aoTv !== "object") return { text: "FEED —", cls: "", title: "Market data stream: Trader View is not loaded on this page." };
+    const aoSym = aoTv.active ? String(aoTv.active) : "";
+    const aoLast = aoTv.lastTime != null && aoUtc(aoTv.lastTime) ? ` Last bar shown: ${aoUtc(aoTv.lastTime)}${aoSym ? ` (${aoSym})` : ""}.` : "";
+    if (!aoSym && aoTv.visible) {                                                // Final Review m2a3 L-2; m2a4 L-4: amber once the chart's own loading grace has passed
+      const aoFrom = num(aoTv.startingSince), aoAt = num(aoNow) != null ? Number(aoNow) : Date.now();
+      if (aoFrom != null && aoAt - aoFrom > PENDING_GRACE_MS) return { text: "FEED STARTING", cls: "warn", title: "Market data stream: TRADE is open, but Trader View has not chosen its ticker for more than 8 s, so nothing is subscribed." };
+      return { text: "FEED STARTING", cls: "", title: "Market data stream: TRADE is open, but Trader View has not chosen its ticker yet, so nothing is subscribed." };
+    }
+    if (!aoSym) return { text: "FEED NOT STARTED", cls: "", title: "Market data stream: not started on this page; it starts when TRADE opens." };
+    // outside TRADE nothing keeps reconnecting: trader_view.js's backoff timer connects only while TRADE is shown, so a state left at "connecting" or
+    // "reconnecting" there is a stream that is not connected (Final Review m2a2 L-1)
+    if (!aoTv.visible && (aoTv.connState === "connecting" || aoTv.connState === "reconnecting")) {
+      return { text: "FEED DISCONNECTED", cls: "warn", title: `The market data stream is not connected; outside TRADE this page does not keep reconnecting, it reconnects when TRADE opens. The values shown are the last received.${aoLast}` };
+    }
+    if (aoTv.connState === "connecting") return { text: "FEED CONNECTING", cls: "", title: `The market data stream is connecting.${aoLast}` };
+    if (aoTv.connState === "reconnecting") return { text: "FEED RECONNECTING", cls: "warn", title: `The market data stream is reconnecting; the values shown are the last received.${aoLast}` };
+    if (aoTv.connState !== "connected") return { text: "FEED DISCONNECTED", cls: "warn", title: `The market data stream is disconnected; the values shown are the last received.${aoLast}` };
+    if (!aoTv.visible) return { text: "FEED IDLE", cls: "", title: `Outside TRADE this page does not subscribe, so no new market data arrives here.${aoLast}` };
+    // connected on TRADE but the active ticker not subscribed (trader_view.js activate() after a drop outside TRADE reconnects without re-subscribing)
+    if (aoTv.subscribed !== undefined && aoTv.subscribed !== aoSym) return { text: "FEED NOT SUBSCRIBED", cls: "warn", title: `The market data stream is connected, but ${aoSym} is not subscribed on this page; the values shown are the last received.${aoLast}` };
+    const aoQ = aoTv.quote == null ? "" : String(aoTv.quote);
+    if (aoQ === "FEED UNAVAILABLE") return { text: "FEED UNAVAILABLE", cls: "warn", title: `Trader View shows market data for ${aoSym} as unavailable (the server's answer or a failed load); the values shown are the last received.${aoLast}` };
+    if (aoQ === "NO DATA" || aoQ === "INVALID SYMBOL") return { text: "FEED NO DATA", cls: "warn", title: `Trader View shows no market data for ${aoSym}.${aoLast}` };
+    const aoT = num(aoNow) != null ? Number(aoNow) : Date.now(), aoSince = num(aoTv.pendingSince);
+    if (aoTv.candles === 0 && (aoTv.pendingCandles === false || (aoTv.pendingCandles === true && aoSince != null && aoT - aoSince > PENDING_GRACE_MS))) {
+      return { text: "FEED NO DATA", cls: "warn", title: `No candles for ${aoSym} have arrived on this page.${aoLast}` };
+    }
+    return { text: "FEED CONNECTED", cls: "", title: `The market data stream is connected and ${aoSym} was requested. This cue does not measure how fresh the data is.${aoLast}` };
+  }
+  // the ENGINE cue: always one segment of one reserved width (product_ui.css), so the first Bot Activity read never moves the bar. "ENGINE —" until this page
+  // has read Bot Activity; then the worker's state in the backend's own labels (execution/activity.py WORKER, lower case: a fixed set of words, so every text
+  // fits the width) or, when the payload reports a condition (the worker's state, a supervisor error, a preflight that is not READY, a start-up that set
+  // Monitor only), the first one and how many more, with the read time. Amber for a reported condition, a state the page does not know, and an old read
+  // (a failed read, or one over 30 s old: Bot Activity is read on TRADE only), which reads "last known" in the text itself. The backend's sentences are in
+  // the title. It names no trading state and says nothing about exits
+  function aoEngineCue(aoAct, aoConn, aoNow) {
+    if (!aoAct || typeof aoAct !== "object") {
+      // a read that failed before any payload arrived is said, in amber (Final Review m2a2 L-2); never read at all: the neutral placeholder
+      if (aoConn && aoConn.error) return { text: "ENGINE · read failed", cls: "warn", title: `The Bot Activity read failed on this page (${String(aoConn.error)}), so the engine state is unknown. ${aoEngineCadence()}` };
+      return { text: "ENGINE —", cls: "", title: `The bot engine has not been read on this page yet. ${aoEngineCadence()}` };
+    }
+    const aoAr = aoAct.auto_run && typeof aoAct.auto_run === "object" ? aoAct.auto_run : {}, aoW = aoAct.worker && typeof aoAct.worker === "object" ? aoAct.worker : {};
+    const aoLabel = { RUNNING: "working", IDLE: "idle", STARTING: "starting", STANDBY: "standby", STALE: "stale", ERROR: "error", STOPPED: "not running", DISABLED: "off" };
+    const aoState = Object.prototype.hasOwnProperty.call(aoLabel, String(aoW.state)) ? aoLabel[aoW.state] : "";   // only the eight known states have words
+    const aoParts = [], aoTitles = [];
+    if (["STOPPED", "STALE", "STANDBY", "DISABLED", "ERROR"].includes(aoW.state)) aoParts.push(aoState);
+    aoTitles.push(aoW.text ? String(aoW.text) : aoState ? `Worker state: ${aoState}.` : "The Bot Activity read names no worker state this page knows.");
+    if (aoAr.supervisor && aoAr.supervisor.last_error) { aoParts.push("supervisor error"); aoTitles.push(`Supervisor error: ${String(aoAr.supervisor.last_error)}`); }
+    if (aoAr.preflight && aoAr.preflight.status && aoAr.preflight.status !== "READY") {
+      aoParts.push(aoAr.preflight.status === "DEGRADED" ? "preflight degraded" : aoAr.preflight.status === "BLOCKED" ? "preflight blocked" : "preflight unknown");   // QA m2a2 LOW-1: a status the page does not know, in a word that keeps every text within the reserved width
+      const aoBlocking = Array.isArray(aoAr.preflight.blocking) ? aoAr.preflight.blocking.map((aoX) => words(aoX)).join(", ") : "";
+      aoTitles.push(`Preflight ${words(aoAr.preflight.status)}${aoBlocking ? `: ${aoBlocking}` : ""}.`);
+    }
+    if (aoAr.startup && aoAr.startup.demoted) { aoParts.push("start-up Monitor only"); aoTitles.push(`Start-up set Monitor only${aoAr.startup.code ? ` (${words(aoAr.startup.code)})` : ""}.`); }
+    const aoOkAt = aoConn && aoConn.okAt != null && isFinite(Number(aoConn.okAt)) ? Number(aoConn.okAt) : null;
+    const aoOld = !!(aoConn && aoConn.error) || (aoOkAt != null && aoNow - aoOkAt > 30000);
+    const aoWhat = aoParts.length ? `${aoParts[0]}${aoParts.length > 1 ? ` +${aoParts.length - 1}` : ""}` : aoState || "unknown";   // a state the page does not know is never called healthy
+    return { text: `ENGINE · ${aoOld ? "last known " : ""}${aoWhat} · ${aoOkAt != null ? clockOf(aoOkAt) : "—"}`, cls: aoParts.length || !aoState || aoOld ? "warn" : "",
+             title: `${aoTitles.join(" ")}${aoOkAt != null ? " The time shown is when this page last read Bot Activity." : ""}${aoOld ? ` This is the last known state: the Bot Activity read is not current. ${aoEngineCadence()}` : ""}` };
+  }
+  // loadBotActivity's own cadence (Final Review m2a3 L-7, QA m2a3 I-2): every 2 s while the worker is RUNNING, else every 10 s, on TRADE only. A function
+  // declaration, as the block's rule asks (Final Review m2a4 L-2: a const here would not exist yet if mount() ran first)
+  function aoEngineCadence() { return "TRADE reads it every 10 s, or every 2 s while a cycle runs."; }
+  // a stored time as "HH:MM UTC", with its date in front when it is not today (UTC): a stop or a pause can last days. Never throws
+  function aoSinceText(aoIso, aoNow) {
+    try {
+      const aoD = aoIso ? new Date(aoIso) : null;
+      if (!aoD || isNaN(aoD.getTime())) return engineClock(aoIso);
+      const aoToday = new Date(num(aoNow) != null ? Number(aoNow) : Date.now()).toISOString().slice(0, 10), aoDay = aoD.toISOString().slice(0, 10);
+      return `${aoDay === aoToday ? "" : `${aoDay} `}${engineClock(aoIso)}`;
+    } catch (aoE) { return engineClock(aoIso); }
+  }
+  // Final Review m2a4 FR4-M1 (the invariant, design section 6 item 27): a field is shown as current only while its OWN source read is fresh. Whether the full
+  // risk read (the Risk Controls panel's own read of the safety view) is itself fresh, from what risk_controls.js status() exposes: its stale() is "no data, the last read failed
+  // (readOk false; status().error is set exactly then), no good read yet, or the last good read older than STALE_MS". status() exposes lastGoodAt, error
+  // and now but neither stale() nor STALE_MS, so the 65 s is mirrored here (ao_m2_safety pins it against risk_controls.js). A fresh latch read makes the
+  // page "not uncertain" but validates the kill switch only, never the full view's other fields. No status at all: not fresh
+  function aoRiskFullFresh(aoRc, aoNow) {
+    if (!aoRc || typeof aoRc !== "object") return false;
+    const aoAt = num(aoRc.lastGoodAt), aoT = num(aoRc.now) != null ? Number(aoRc.now) : num(aoNow);
+    return aoAt != null && aoT != null && !aoRc.error && aoT - aoAt <= 65000;    // risk_controls.js STALE_MS
+  }
+  // "Emergency Stop active (since, by)": only while a view shows the kill (killOf: never under "uncertain"). Its parts come from their own sources: with a
+  // fresh full read, the server view's activated_at, activated_by and reason; when the kill rests on the latch read alone (the full read stale: the J-04
+  // overlay, or a stale view that itself shows the kill, FR4-M1), only the latch read's own activated_at, and no actor or reason. aoRc: RiskControls.status()
+  function aoKillParts(aoSv, aoNow, aoRc) {
+    if (!killOf(aoSv)) return null;
+    const aoK = aoSv.kill_switch || {};
+    const aoView = aoSv.latch !== true && aoRiskFullFresh(aoRc, aoNow);             // the kill is the fresh full view's own (else the latch read's)
+    const aoLatch = aoRc && aoRc.latchKill && aoRc.latchKill.active === true ? aoRc.latchKill : null;
+    const aoAt = aoView ? aoK.activated_at : aoLatch ? aoLatch.activated_at : null;
+    const aoSince = aoAt ? `since ${aoSinceText(aoAt, aoNow)}` : "";
+    const aoBy = aoView && aoK.activated_by ? `set by ${String(aoK.activated_by)}` : "";
+    const aoDetail = [aoSince, aoBy].filter(Boolean).join(" · ");
+    return { line: `Emergency Stop active${aoDetail ? ` ${aoDetail}` : ""}`, detail: aoDetail, reason: aoView && aoK.reason ? String(aoK.reason) : "" };
+  }
+  // a failed Paper Bot status read keeps the old data: everything the bar derives from it is last known, until a read succeeds (errAt stays set across a
+  // failed action, Final Review m2a3 L-3). A failed action alone (Enable, Stop New Trades) is not a read failure (FR-4). While this tab holds its reads for
+  // an Emergency Stop (J-04 aborts them on purpose and the bar already says so) the line waits. A read's age alone marks nothing: once TRADE has mounted
+  // the Paper Bot panel, paper_bot.js reads every 10 s in every section (a throttled background tab would make an age line come and go). Before that
+  // only POSITIONS reads it (loadPositions): the bar says so (Final Review m2a3 L-1, polled === false), with no cadence (m2a4 L-3: a failed positions read
+  // skips the Paper Bot panel's own refresh and sets no error)
+  function aoPbModel(aoPb, aoPreempting) {
+    if (!aoPb || typeof aoPb !== "object" || !aoPb.data) return { lastKnown: false, text: "" };
+    if (aoPbReadFailed(aoPb.error) || aoPb.errAt != null) return { lastKnown: true, text: aoPreempting ? "" : `Paper Bot status: last known · read failed at ${aoPb.errAt != null ? clockOf(aoPb.errAt) : "—"}` };
+    if (aoPb.polled === false) {                                                // with when this page first saw the data (Final Review m2a5 L-2): AO's own observation
+      const aoSeen = num(aoPb.seenAt) != null ? ` · this read seen at ${clockOf(Number(aoPb.seenAt))}` : "";
+      return { lastKnown: false, text: `Paper Bot status: read on POSITIONS only, until TRADE opens${aoSeen}` };
+    }
+    return { lastKnown: false, text: "" };
+  }
+  function aoBarNone() { return { feed: null, engine: null, stop: "", pb: "", pbLastKnown: false, sysLastKnown: false }; }
+  // the bar's AO model: pure, and never throws (any error gives the neutral model, so statusHtml always renders the Emergency Stop); every field is a string
+  // or null, built here
+  function aoBarModel(aoBar, aoExec, aoSafety, aoSys) {
+    try {
+      const aoIn = aoBar && aoBar.ao && typeof aoBar.ao === "object" ? aoBar.ao : null;
+      const aoNow = aoIn && num(aoIn.now) != null ? Number(aoIn.now) : Date.now();
+      const aoKill = aoKillParts(aoSafety, aoNow, aoIn ? aoIn.rc : null);          // no inputs: no status to prove the view fresh, so no view parts
+      // the bar's own Stop outcome line (J-04) speaks while a press is decided: AO's "Emergency Stop active" only with no outcome line (a stop set
+      // elsewhere), or its since and by right after the confirmed outcome; never beside "Sending…", NOT confirmed, a noted result or another tab's notice
+      const aoOutcome = aoBar && aoBar.outcome ? String(aoBar.outcome) : "";
+      const aoStop = !aoKill ? "" : !aoOutcome ? aoKill.line : aoOutcome === "Emergency Stop active" ? aoKill.detail : "";
+      if (!aoIn) return Object.assign(aoBarNone(), { stop: String(aoStop) });
+      const aoPb = aoPbModel(aoIn.pb, aoIn.preempting === true);
+      const aoFeed = aoFeedModel(aoIn.tv, aoNow), aoEng = aoEngineCue(aoIn.act, aoIn.conn, aoNow);
+      // a failed Paper Bot read is said on the message line (below the Stop's line, so it never moves the Stop), naming every segment that rests on that
+      // read (Final Review m2a2 M-1): PAPER (environment), MARKET (scheduler) and AUTO (mode) always; SYSTEM unless its text comes from the fresh gate
+      // alone. In systemModel only a fresh HALTED gate makes SYSTEM's text independent of the executor's fields; with an UNKNOWN or uncertain gate the
+      // executor's own stop in the last read still decides between "RISK STATUS …" and "NEW AUTOMATIC ENTRIES STOPPED", so SYSTEM is named. Even then
+      // SYSTEM's details below the safety gate line (attention, account, cash flow, reconciliation) rest on the read, so the note says so, whether the
+      // details are open or not (QA m2a3 M1)
+      // (fresh means the full read's own freshness, FR4-M1: under the latch alone the safety gate line is the stale view's, so SYSTEM is named whole)
+      const aoSysFresh = !!(aoSafety && !aoSafety.uncertain && aoSafety.state === "HALTED") && aoRiskFullFresh(aoIn.rc, aoNow);
+      const aoSysLk = aoPb.lastKnown === true && !aoSysFresh;
+      const aoPbLine = !aoPb.text ? "" : aoPb.lastKnown !== true ? aoPb.text
+        : `${aoPb.text} · ${aoSysLk ? "PAPER, MARKET, SYSTEM and AUTO show the last read" : "PAPER, MARKET, AUTO and the SYSTEM details other than the safety gate show the last read"}`;
+      return { feed: { text: String(aoFeed.text), cls: String(aoFeed.cls), title: String(aoFeed.title) }, engine: { text: String(aoEng.text), cls: String(aoEng.cls), title: String(aoEng.title) },
+               stop: String(aoStop), pb: String(aoPbLine), pbLastKnown: aoPb.lastKnown === true, sysLastKnown: aoSysLk };
+    } catch (aoE) { return aoBarNone(); }
+  }
+  // a page whose Risk Controls panel never mounted (TRADE never opened: the panel mounts with Trader View) has made no risk read at all: it is "not loaded
+  // yet", not "could not confirm". Without the module (Node, a failed script) nothing changes. On the status bar's path (systemModel): never throws
+  function aoRiskNotLoaded(aoSv) {
+    try {
+      if (!aoSv || !aoSv.uncertain || aoSv.loading || aoSv.error || aoSv.lastKnown) return false;
+      const aoRc = G.RiskControls;
+      return !!(aoRc && aoRc.state && typeof aoRc.status === "function" && !aoRc.state.el);
+    } catch (aoE) { return false; }
+  }
+  // a Stop press on this page still being decided (risk_controls.js outcomes.stop: PENDING, NOT confirmed, or a result whose outcome line words it
+  // itself): that line speaks, and AO adds no second "Emergency Stop active"
+  function aoStopUndecided(aoRc) {
+    const aoX = aoRc && aoRc.outcomes ? aoRc.outcomes.stop : null;
+    return !!aoX && !(aoX.result === "CONFIRMED" && !aoX.note);
+  }
+  // the Risk card's daily-loss progress and the stop and pause metadata, as current from a fresh full server view only (otherwise last known, with no time);
+  // a missing number is never shown as 0. aoRc: RiskControls.status()
+  function aoRiskMeta(aoSv, aoRc, aoNow) {
+    const aoOut = { daily: "", meter: null, kill: "", pause: "" };
+    try {
+      if (!aoSv) return aoOut;
+      if (aoSv.uncertain) { if (!checkingSafety(aoSv) && !aoRiskNotLoaded(aoSv)) aoOut.daily = "Daily loss: unknown while the risk status is uncertain."; return aoOut; }
+      const aoD = aoSv.daily_loss && typeof aoSv.daily_loss === "object" ? aoSv.daily_loss : {};
+      const aoPct = num(aoD.daily_loss_pct), aoThr = num(aoD.threshold_pct), aoTrig = num(aoD.triggered_loss_pct);
+      if (aoD.status === "TRIGGERED") {
+        // the loss that reached the limit (the latched trigger), then today's loss: a latched halt whose loss has come back never reads "reached: 0.00%"
+        aoOut.daily = `Daily loss limit reached${aoTrig != null ? ` at ${aoTrig.toFixed(2)}%` : ""}${aoThr != null ? ` (limit ${aoThr.toFixed(2)}%)` : ""}` +
+          `${aoD.triggered_at ? ` since ${aoSinceText(aoD.triggered_at, aoNow)}` : ""}${aoPct != null ? ` · now ${aoPct.toFixed(2)}%` : ""}`;
+        if (aoThr != null && aoThr > 0) aoOut.meter = { value: aoThr.toFixed(2), max: aoThr.toFixed(2) };
+      } else if (aoD.status === "OK" && aoPct != null && aoThr != null && aoThr > 0) {
+        aoOut.daily = `Daily loss ${aoPct.toFixed(2)}% of the ${aoThr.toFixed(2)}% limit`;
+        aoOut.meter = { value: Math.min(Math.max(aoPct, 0), aoThr).toFixed(2), max: aoThr.toFixed(2) };
+      } else if (aoD.status) aoOut.daily = `Daily loss unavailable${aoD.code ? ` (${words(aoD.code)})` : ""}`;
+      const aoKill = aoKillParts(aoSv, aoNow, aoRc), aoP = aoSv.no_new_entries && typeof aoSv.no_new_entries === "object" ? aoSv.no_new_entries : {};
+      if (aoKill && !aoStopUndecided(aoRc)) aoOut.kill = `${aoKill.line}${aoKill.reason ? ` · ${aoKill.reason}` : ""}`;
+      if (aoP.active === true) aoOut.pause = `New automatic entries paused${aoP.activated_at ? ` since ${aoSinceText(aoP.activated_at, aoNow)}` : ""}${aoP.activated_by ? ` · by ${String(aoP.activated_by)}` : ""}`;
+      // the daily loss and the pause are the full view's own fields: current only while the full read itself is fresh (aoRiskFullFresh). Otherwise the page is
+      // "not uncertain" only through a fresh latch read (the J-04 overlay, or a stale view that itself shows the kill: Final Review m2a3 FR3-M1, m2a4 FR4-M1),
+      // which validates the kill switch alone: both lines read last known with no time (a Stop or Clear POST body may have replaced the view without moving
+      // lastGoodAt, m2a4 L-1, so no time is provably theirs) and the meter is dropped; the kill line keeps the latch's own parts (aoKillParts)
+      if (!aoRiskFullFresh(aoRc, aoNow)) {
+        aoOut.meter = null;
+        if (aoOut.daily) aoOut.daily += " · last known, not confirmed by a current full risk read";   // QA m2a5 INFO-2: names the source
+        if (aoOut.pause) aoOut.pause += " · last known, not confirmed by a current full risk read";
+      }
+    } catch (aoE) { return { daily: "", meter: null, kill: "", pause: "" }; }
+    return aoOut;
+  }
+  // what the Risk card's disabled controls depend on, read from this page's memory (the panels' own state; nothing located is pressed). In Node: null
+  function aoLegacyNow() {
+    if (typeof document === "undefined") return null;
+    try {
+      const aoRc = rcStatus(), aoPb = G.PaperBot && G.PaperBot.state ? G.PaperBot.state : null;
+      return { pending: (aoRc && aoRc.pending) || {}, pbBusy: !!(aoPb && aoPb.busy), riskPanel: !!(G.RiskControls && G.RiskControls.state && G.RiskControls.state.el), botPanel: !!$("tv-bot") };
+    } catch (aoE) { return null; }
+  }
+  // why a Risk card control is disabled: a Paper Auto change still being read back, a request still being sent by the Risk Controls or Paper Bot panel, the
+  // first risk read on its way, a panel not loaded yet, or a risk status the server cannot read (Clear needs one). opts.aoLegacy replaces the live read in tests
+  function aoControlWhy(aoSafety, aoOpts) {
+    try {
+      const aoO = aoOpts || {};
+      const aoL = aoO.aoLegacy !== undefined ? aoO.aoLegacy : aoLegacyNow();
+      const aoPend = (aoL && aoL.pending) || {};
+      // a pending request is named as this row's own or another row's (Final Review m2a3 L-7): Pause / Resume are the trading row, Clear the stop row
+      const aoRow = (aoOwn, aoOther) => aoPend.stop ? "Available again once the Emergency Stop request has finished."
+        : aoOwn ? "The request from this control is still being sent."
+        : aoOther ? "Another risk control request is still being sent."
+        : checkingSafety(aoSafety) ? "Checking risk controls…"
+        : aoL && aoL.riskPanel === false ? "The Risk Controls panel has not loaded yet." : "";
+      const aoNone = "The Risk Controls panel does not offer this action right now.";
+      const aoUnknown = !!(aoSafety && !aoSafety.uncertain && aoSafety.state === "UNKNOWN");
+      const aoResumeRow = !!(aoSafety && !aoSafety.uncertain && aoSafety.no_new_entries && aoSafety.no_new_entries.active === true);   // controlsModel offers Resume here
+      // the UNKNOWN state is a field of the full view: quoted in the present only while the full risk read itself is fresh (item 27, Appendix A.3; Final Review
+      // m2a5 L-1); certain through the latch alone, it is the last full read's. opts.aoRc replaces RiskControls.status() in tests
+      const aoRc = aoO.aoRc !== undefined ? aoO.aoRc : typeof document === "undefined" ? null : rcStatus();
+      const aoSays = aoRiskFullFresh(aoRc, Date.now()) ? "it reports the status as unknown." : "the last full risk read reported the status as unknown.";
+      const aoRisk = aoRow(aoPend.pause || aoPend.resume, aoPend.clear)
+        || (aoUnknown && aoResumeRow ? `Resume needs a risk status the server can read; ${aoSays}` : aoNone);
+      const aoClear = aoRow(aoPend.clear, aoPend.pause || aoPend.resume) || (aoUnknown ? `Clear needs a risk status the server can read; ${aoSays}` : aoNone);
+      const aoAuto = aoO.autoPending ? "Waiting for the Paper Auto status after the last change."
+        : aoL && aoL.pbBusy ? "A Paper Auto request is still being sent."
+        : aoL && aoL.botPanel === false ? "The Paper Bot panel has not loaded yet."
+        : "The Paper Bot panel does not offer this action right now.";
+      return { auto: aoAuto, trading: aoRisk, stop: aoClear };
+    } catch (aoE) { return { auto: "", trading: "", stop: "" }; }
+  }
+  // the Paper Auto row's last-known line; opts.aoBar replaces the live inputs in tests
+  function aoPbRowLine(aoOpts) {
+    try {
+      const aoIn = aoOpts && aoOpts.aoBar !== undefined ? aoOpts.aoBar : aoBarInputs();
+      if (!aoIn || typeof aoIn !== "object") return "";
+      const aoPb = aoPbModel(aoIn.pb, aoIn.preempting === true);
+      return aoPb.lastKnown ? String(aoPb.text || "Paper Bot status: last known.") : "";
+    } catch (aoE) { return ""; }
+  }
+  // Task AO M2a: end of the layout and visibility helpers
+
+  // Task AO M2b (AO-8 keyboard and accessibility): the active section's aria-current, Escape on the shell's own confirmations, Alt+1..4 for the sections,
+  // keyboard focus kept across the bar's, the Risk card's, POSITIONS' and ACTIVITY's rebuilds, and the keyboard counterpart of main's pointer press
+  // protection. Navigation and focus only: nothing here presses, confirms or dispatches anything, reads a server or starts a timer; Escape only closes, with
+  // the Cancel paths' own calls; focus never moves onto a Confirm button by itself. Function declarations only (the block can run before mount)
+  //
+  // the active section's aria-current: from syncNav through aoSyncNav, so a tab another module switched follows too
+  function aoNavCurrent(aoSection) { return NAV.map((aoN) => [aoN.id, aoN.id === aoSection]); }
+  function aoNavAria(aoSection) {
+    try {
+      if (typeof document === "undefined") return;
+      const aoCur = new Map(aoNavCurrent(aoSection));
+      for (const aoB of document.querySelectorAll("#pui-nav [data-pui-nav]")) {
+        if (aoCur.get(aoB.dataset.puiNav) === true) aoB.setAttribute("aria-current", "page"); else aoB.removeAttribute("aria-current");
+      }
+    } catch (aoE) { /* display only */ }
+  }
+  // what a key does, read from AO's one key table (aoKeyTable, the rows the keyboard help lists: M2c AC8b.2). The first shell row whose key matches
+  // (aoKeyMatch) decides; if any of its ignored codes applies (aoKeyIgnored; an unknown context counts as applying) the key does nothing. { kind:
+  // "escape", which: "bar" | "card" | "help" | "expand" }: Escape with the shell's bar or Risk card confirmation open, else with the keyboard help open (M2c
+  // D-M2c-3), else with the chart's Expand view on in the default layout (Task AO P1). { kind: "nav", index }: Alt+1..4 (e.code Digit1-4, layout
+  // independent; Alt alone, so AltGr = Ctrl+Alt is ignored). { kind: "help" }: "?" opens the keyboard help (M2c). { kind: "tf", move }: an arrow, Home or
+  // End on the chart's own timeframe selector (Task AO P1, D-15). Anything else: null. Pure: these four kinds are all it can ever return (no key reaches a
+  // trading or safety action, design principle 5); the table's Trader View row is that module's own handler and is never returned here
+  function aoKeyAction(aoE, aoCtx) {
+    if (!aoE || typeof aoE !== "object") return null;
+    const aoC = aoCtx && typeof aoCtx === "object" ? aoCtx : {};
+    for (const aoRow of aoKeyTable()) {
+      if (aoRow.owner !== "shell") continue;
+      const aoHit = aoKeyMatch(aoRow.id, aoE);
+      if (aoHit === null) continue;
+      if (aoRow.ignored.some((aoCode) => aoKeyIgnored(aoCode, aoE, aoC))) return null;
+      if (aoRow.id === "nav") return { kind: "nav", index: aoHit };
+      if (aoRow.id === "help") return { kind: "help" };
+      if (aoRow.id === "tf") return aoC.selector === true ? { kind: "tf", move: aoHit } : null;   // Task AO P1: only on the chart's own timeframe selector
+      if (aoRow.id === "escape") {
+        if (aoC.barConfirm === true) return { kind: "escape", which: "bar" };
+        if (aoC.cardConfirm === true) return { kind: "escape", which: "card" };
+        if (aoC.help === true) return { kind: "escape", which: "help" };
+        if (aoC.expanded === true) return { kind: "escape", which: "expand" };   // Task AO P1: last, after the confirmations and the help
+      }
+      return null;
+    }
+    return null;
+  }
+  // the context aoKeyAction needs, read from memory: the key's target, the shell's own confirmations, the legacy panels' armed second clicks
+  // (risk_controls.js state.confirmClear, paper_bot.js state.confirmEnable: reads only), a held press (state.pressAt, m2bf), whether the keyboard help is
+  // open (M2c), and whether app.js's stock detail window is open (m2c1 L-4: #detail-modal without its "hidden" class, the class app.js toggles; a read)
+  function aoKeyContext(aoT) {
+    const aoTag = aoT && aoT.tagName ? String(aoT.tagName).toUpperCase() : "";
+    const aoRcS = G.RiskControls && G.RiskControls.state ? G.RiskControls.state : null, aoPbS = G.PaperBot && G.PaperBot.state ? G.PaperBot.state : null;
+    const aoDm = typeof document !== "undefined" && typeof document.getElementById === "function" ? $("detail-modal") : null;
+    const aoSel = !!(aoT && typeof aoT.closest === "function" && aoT.closest(".ao-tf"));   // Task AO P1: the key is on the chart's timeframe selector
+    return { editable: aoTag === "INPUT" || aoTag === "TEXTAREA" || aoTag === "SELECT" || !!(aoT && aoT.isContentEditable), barConfirm: !!state.barConfirm,
+             cardConfirm: !!state.confirm, legacyArmed: !!(aoRcS && aoRcS.confirmClear) || !!(aoPbS && aoPbS.confirmEnable), held: !!state.pressAt, help: aoHelpIsOpen(),
+             modal: !!(aoDm && aoDm.classList && typeof aoDm.classList.contains === "function" && !aoDm.classList.contains("hidden")),
+             selector: aoSel, expanded: aoChartExpanded() && aoChartDefaultLayout() };   // Task AO P1 (F4): Expand counts only in the default layout
+  }
+  function aoOnKeyDown(aoE) {
+    try {
+      const aoT = aoE && aoE.target;
+      // the keyboard counterpart of main's pointer protection (mount: a pointerdown in the bar or the Risk card sets state.pressAt, holding() then defers
+      // re-renders for at most 1 s): a Space press on a button there holds until its keyup or a focusout, so the button is not replaced between keydown and
+      // the click Space fires on keyup. Enter is not held: its click fires during keydown itself, and a hold would only defer that click's own render
+      const aoShellButton = !!(aoT && String(aoT.tagName).toUpperCase() === "BUTTON" && typeof aoT.closest === "function" && aoT.closest("#pui-status, #pui-cards"));
+      // m2bf FR-L-2: a repeated Enter (the key held down) on a bar or Risk card button does nothing; the first Enter keeps its native click, so holding Enter
+      // on the Stop opens its confirmation once and never toggles it (each repeat would otherwise click the Cancel the focus moved to, then the opener)
+      if (aoE && aoE.key === "Enter" && aoE.repeat === true && aoShellButton) { aoE.preventDefault(); return; }
+      // M2c D-M2c-14 (m2c1, Final Review m2c L-2): once the help has closed since a held Enter's first keydown (by that Enter on Close or Keyboard help, or
+      // by a mouse click during the hold), that Enter's repeats are stopped, so they never reach the element focus returned to; a first keydown starts afresh
+      if (aoE && aoE.key === "Enter" && aoE.repeat !== true) aoStore().helpClosedDuringKey = false;
+      if (aoE && aoE.key === "Enter" && aoE.repeat === true && aoHelpHeldEnter()) { aoE.preventDefault(); return; }
+      if (aoE && aoE.code === "Space" && !aoE.repeat && aoShellButton) {
+        const aoAt = Date.now(), aoS = aoStore();
+        state.pressAt = aoAt; aoS.keyHold = true; aoS.keyHoldAt = aoAt;           // m2bf FR-L-3(c): the hold's own timestamp, so its release clears only this hold
+      }
+      const aoA = aoKeyAction(aoE, aoKeyContext(aoT));
+      if (!aoA) return;
+      // m2bf FR-L-1 (AC-1a): while a press is held in the bar or the Risk card (state.pressAt: main's pointerdown until its pointerup, or the Space hold above
+      // until its keyup), Escape does nothing. The dialog stays and the held press decides: closing then would change a state the screen does not show (the
+      // re-render waits for the hold) and imply a cancel that the press, released on Confirm, would still override. No preventDefault, no close, no render
+      if (aoA.kind === "escape" && state.pressAt) return;
+      aoE.preventDefault();
+      if (aoA.kind === "escape") {
+        if (aoA.which === "help") { aoHelpClose("escape"); return; }              // M2c: the help closes; focus back only from inside it (D-M2c-5)
+        if (aoA.which === "expand") { aoChartExpand(false); return; }           // Task AO P1: ends the chart's Expand view (nothing else was open)
+        if (aoA.which === "bar") { closeBarConfirm(); renderStatus(); } else { closeConfirm(); renderCards(); }   // the Cancel paths' own calls (onAction): only ever closes
+        return;
+      }
+      if (aoA.kind === "help") { aoHelpOpen(aoT); return; }                       // M2c: "?" opens the keyboard help only; the key's target is its opener
+      if (aoA.kind === "tf") { aoTfKey(aoA.move); return; }                       // Task AO P1: the selector's arrow keys choose a timeframe (the chart only)
+      const aoNav = NAV[aoA.index];
+      go(aoNav.id);                                                                // a user's move, exactly as its nav button: that section's loads, a history entry
+      const aoB = aoFindNav(aoNav.id);
+      if (aoB) aoB.focus({ preventScroll: true });
+    } catch (aoErr) { /* navigation only */ }
+  }
+  // main's release (mount: pointerup, pointercancel, lostpointercapture set state.pressAt to 0), for a hold this keyboard code set only: state.pressAt is
+  // cleared only while it still holds the keyboard hold's own timestamp, so a pointer's hold that started meanwhile is left to main's own listeners
+  // (m2bf FR-L-3(c), QA m2b LOW-3)
+  function aoOnKeyRelease(aoE) {
+    try {
+      const aoS = aoStore();
+      if (!aoS.keyHold) return;
+      if (aoE && aoE.type === "keyup" && aoE.code !== "Space") return;
+      aoS.keyHold = false;
+      if (state.pressAt === aoS.keyHoldAt) state.pressAt = 0;
+      aoS.keyHoldAt = null;
+    } catch (aoErr) { /* holding() ages a hold out after 1 s anyway */ }
+  }
+  // the control that opened a confirmation, remembered from its press (pointer or key) so focus can go back to it when the confirmation closes
+  function aoOnPress(aoE) {
+    try {
+      const aoB = aoE && aoE.target && typeof aoE.target.closest === "function" ? aoE.target.closest("[data-pui]") : null;
+      if (!aoB || !aoB.dataset || typeof aoB.closest !== "function") return;
+      const aoHost = aoB.closest("#pui-status") ? "status" : aoB.closest("#pui-cards") ? "cards" : null;
+      const aoK = String(aoB.dataset.pui || "");
+      if (aoHost && aoK && !/(-confirm|cancel)$/.test(aoK)) aoStore().opener[aoHost] = aoK;
+    } catch (aoErr) { /* focus only */ }
+  }
+  // a focusable control's key across a rebuild: its data-pui action, an ACTIVITY filter, a POSITIONS card's Details button, a fold's summary
+  function aoFocusKey(aoEl) {
+    if (!aoEl || !aoEl.dataset) return null;
+    if (aoEl.dataset.pui) return `pui:${aoEl.dataset.pui}`;
+    if (aoEl.dataset.puiFilter) return `filter:${aoEl.dataset.puiFilter}`;
+    if (aoEl.classList && aoEl.classList.contains("ao-pos-open") && typeof aoEl.closest === "function") {
+      const aoCard = aoEl.closest("[data-pui-pos]");
+      return aoCard && aoCard.dataset ? `pos:${aoCard.dataset.positionId || aoCard.dataset.puiPos || ""}` : null;
+    }
+    if (String(aoEl.tagName).toUpperCase() === "SUMMARY" && typeof aoEl.closest === "function") { const aoK = aoFoldKey(aoEl.closest("details")); return aoK ? `fold:${aoK}` : null; }
+    return null;
+  }
+  function aoFindKey(aoHost, aoKey) {
+    if (!aoHost || !aoKey || typeof aoHost.querySelectorAll !== "function") return null;
+    for (const aoEl of aoHost.querySelectorAll("button, summary")) if (aoFocusKey(aoEl) === aoKey) return aoEl;
+    return null;
+  }
+  function aoFindNav(aoId) {
+    if (typeof document === "undefined") return null;
+    for (const aoB of document.querySelectorAll("#pui-nav [data-pui-nav]")) if (aoB.dataset.puiNav === aoId) return aoB;
+    return null;
+  }
+  // a confirmation's Cancel button, found by structure (its data-pui ends in "cancel"); never its Confirm
+  function aoEscapeTargetIn(aoDlg) {
+    if (!aoDlg || typeof aoDlg.querySelectorAll !== "function") return null;
+    for (const aoB of aoDlg.querySelectorAll("button")) if (aoB.dataset && /cancel$/.test(String(aoB.dataset.pui || ""))) return aoB;
+    return null;
+  }
+  function aoFocusLost() {
+    if (typeof document === "undefined") return false;
+    const aoA = document.activeElement;
+    return !aoA || aoA === document.body || aoA.isConnected === false;
+  }
+  // before a host's rebuild: the key of the focused control inside it, "inside:" for a focused element there with no key, or null when focus is not inside
+  // the host (m2bf FR-L-3(a): only focus that was inside the host is ever given back)
+  function aoFocusSave(aoHost) {
+    try {
+      if (typeof document === "undefined" || !aoHost || typeof aoHost.contains !== "function") return null;
+      const aoA = document.activeElement;
+      return aoA && aoA !== aoHost && aoHost.contains(aoA) ? aoFocusKey(aoA) || "inside:" : null;
+    } catch (aoE) { return null; }
+  }
+  // after a host's rebuild. A confirmation that just opened, or whose kind changed (the Risk card's Stop confirmation, then Enable Paper Auto: m2bf
+  // FR-L-3(b)): focus to its Cancel, never its Confirm. Otherwise only when the rebuild dropped focus that was inside the host before it (m2bf FR-L-3(a): a
+  // confirmation timing out while focus is on the page body never moves focus): a confirmation that just closed gives it back to the control that opened it;
+  // any other rebuild gives it back to the same control, and a Confirm button's lost focus goes to its Cancel instead. Focus anywhere else is never taken
+  function aoFocusAfter(aoWhich, aoHost, aoSaved) {
+    try {
+      if (!aoHost || typeof document === "undefined") return;
+      const aoS = aoStore();
+      const aoKind = aoWhich === "status" ? (state.barConfirm ? "stop-bar" : null) : aoWhich === "cards" ? (state.confirm ? String(state.confirm) : null) : undefined;
+      const aoOpen = aoKind === undefined ? null : !!aoKind;
+      const aoPrev = aoOpen === null ? null : aoS.open[aoWhich] || null;
+      const aoWas = aoOpen === null ? null : !!aoPrev;
+      if (aoOpen !== null) aoS.open[aoWhich] = aoKind || false;
+      const aoDlg = aoOpen ? aoHost.querySelector("[data-pui-confirm]") : null;
+      if (aoOpen && (!aoWas || aoPrev !== aoKind)) { const aoC = aoEscapeTargetIn(aoDlg); if (aoC) aoC.focus({ preventScroll: true }); return; }
+      if (!aoSaved || !aoFocusLost()) return;
+      const aoKey = aoOpen === false && aoWas ? (aoS.opener[aoWhich] ? `pui:${aoS.opener[aoWhich]}` : null) : aoSaved;
+      if (!aoKey) return;
+      if (/-confirm$/.test(aoKey)) { const aoC = aoEscapeTargetIn(aoDlg); if (aoC) aoC.focus({ preventScroll: true }); return; }
+      const aoT = aoFindKey(aoHost, aoKey);
+      if (aoT) aoT.focus({ preventScroll: true });
+    } catch (aoE) { /* focus only */ }
+  }
+  // FR-7 (D-M2b-2): the sticky bar stays above the legacy detail modal (#detail-modal, style.css .modal: fixed, no z-index), so the Emergency Stop stays
+  // reachable while it is open; the modal's box starts below the lowest point the bar can reach on screen (the page header's bottom in the page, where the
+  // sticky bar sits at the page's top, plus the bar's height; at most the viewport), so its close button is never under the bar. A CSS variable on the
+  // modal element only, set from each bar render; product_ui.css uses it above 480 px of height, where the bar is sticky
+  function aoModalClearance(aoBar) {
+    try {
+      if (typeof document === "undefined" || !aoBar) return;
+      const aoM = $("detail-modal"), aoHead = q("header.topbar");
+      if (!aoM || !aoM.style || typeof aoM.style.setProperty !== "function") return;
+      const aoTop = aoHead ? aoHead.getBoundingClientRect().bottom + (Number(G.scrollY) || 0) : 0;
+      const aoVh = Number(G.innerHeight) || 0;
+      const aoLow = Math.max(0, Math.round(aoTop + (Number(aoBar.offsetHeight) || 0)));
+      const aoPx = `${aoVh > 0 ? Math.min(aoLow, aoVh) : aoLow}px`;
+      if (aoM.style.getPropertyValue("--ao-bar-bottom") !== aoPx) aoM.style.setProperty("--ao-bar-bottom", aoPx);
+    } catch (aoE) { /* display only */ }
+  }
+  // the wiring, called once from mount(): listeners only (no timer, no read); M2c: then the keyboard help's button and static panel (aoMountHelp)
+  function aoMountKeys() {
+    try {
+      const aoS = aoStore();
+      if (aoS.keysMounted || typeof document === "undefined") return;
+      aoS.keysMounted = true;
+      document.addEventListener("keydown", aoOnKeyDown, true);
+      document.addEventListener("keyup", aoOnKeyRelease, true);
+      document.addEventListener("focusout", aoOnKeyRelease, true);
+      document.addEventListener("click", aoOnPress, true);
+      aoMountHelp();                                                             // Task AO M2c (AO-8b): the Keyboard help button and its panel; never throws
+    } catch (aoE) { /* the shell works without these */ }
+  }
+  // Task AO M2b: end of the keyboard and focus helpers
+
+  // Task AO M2c (AO-8b keyboard help): the "Keyboard help" button in the section bar (every section), the "?" key, and one static panel that lists the
+  // keys from the same table aoKeyAction reads (AC8b.2), with plain focus guidance and the fixed safety statement. Display and focus only: nothing here
+  // presses, confirms or dispatches anything, reads a server, stores anything or starts a timer, and the panel is built with createElement and textContent
+  // only (no markup string). It sits inline directly after the section bar (no position, no z-index), so the sticky status bar and its Emergency Stop
+  // always paint above it. Function declarations only (the block can run before mount)
+  //
+  // the one key table. owner "shell": aoKeyAction acts on the row; owner "trader_view.js": that module's own handler (trader_view.js:104-110, pinned by a
+  // Node test), listed only. ignored: the codes aoKeyIgnored reads and aoKeyIgnoredText words, in the order the help shows them
+  function aoKeyTable() {
+    return [
+      { id: "escape", owner: "shell", keys: "Escape", does: "Closes the open confirmation without acting (the status bar's first, then the Risk card's); with none open, closes this help; with neither, ends the chart's Expand view (default layout only).", ignored: ["held", "mods"], note: "" },
+      { id: "nav", owner: "shell", keys: "Alt+1, Alt+2, Alt+3, Alt+4", does: "Opens TRADE, POSITIONS, ACTIVITY or MORE.", ignored: ["editable", "confirm", "legacy", "repeat", "navmods"], note: "" },
+      { id: "help", owner: "shell", keys: "?", does: "Opens this keyboard help.", ignored: ["editable", "confirm", "legacy", "modal", "repeat", "mods", "held", "open"], note: "" },
+      { id: "tf", owner: "shell", keys: "Left, Right, Up, Down, Home, End", does: "On the chart's timeframe selector: chooses the previous, next, first or last timeframe (1H, 1D, 1W, 6M, 1Y). It changes the chart only.",
+        ignored: ["confirm", "repeat", "mods"], note: "" },
+      { id: "search", owner: "trader_view.js", keys: "/", does: "Trader View's own key: puts the cursor in the ticker search while TRADE shows the Trader View. It only moves focus.", ignored: ["textfield", "mods"],
+        note: "It also works in a dropdown and while a confirmation is open." },
+    ];
+  }
+  // which table row a key event is (its value: the section index for Alt+N, 0 otherwise), or null. Layout independent where it can be: e.code for Alt+N,
+  // the produced character for "?" and "/"
+  function aoKeyMatch(aoId, aoE) {
+    if (!aoE || typeof aoE !== "object") return null;
+    if (aoId === "escape") return aoE.key === "Escape" ? 0 : null;
+    if (aoId === "nav") { const aoM = /^Digit([1-4])$/.exec(String(aoE.code || "")); return aoM && aoE.altKey === true ? Number(aoM[1]) - 1 : null; }
+    if (aoId === "help") return aoE.key === "?" ? 0 : null;
+    if (aoId === "search") return aoE.key === "/" ? 0 : null;
+    if (aoId === "tf") { const aoMv = { ArrowLeft: "prev", ArrowUp: "prev", ArrowRight: "next", ArrowDown: "next", Home: "first", End: "last" }; return Object.prototype.hasOwnProperty.call(aoMv, aoE.key) ? aoMv[aoE.key] : null; }
+    return null;
+  }
+  // whether one ignored code applies to a key event in its context. An unknown context field counts as applying, and so does an unknown code: nothing
+  function aoKeyIgnored(aoCode, aoE, aoC) {
+    const aoX = aoC && typeof aoC === "object" ? aoC : {};
+    if (aoCode === "editable") return aoX.editable !== false || !!(aoE && aoE.isComposing);
+    if (aoCode === "confirm") return aoX.barConfirm !== false || aoX.cardConfirm !== false;
+    if (aoCode === "legacy") return aoX.legacyArmed !== false;
+    if (aoCode === "modal") return aoX.modal !== false;
+    if (aoCode === "repeat") return !!(aoE && aoE.repeat);
+    if (aoCode === "mods") return !!(aoE && (aoE.altKey || aoE.ctrlKey || aoE.metaKey));
+    if (aoCode === "navmods") return !!(aoE && (aoE.ctrlKey || aoE.metaKey || aoE.shiftKey));
+    if (aoCode === "held") return aoX.held !== false;
+    if (aoCode === "open") return aoX.help !== false;
+    return true;
+  }
+  // the words the help shows for each ignored code. "editable" is aoKeyContext's rule (any INPUT, TEXTAREA, SELECT or contenteditable); "textfield" is
+  // Trader View's own rule (trader_view.js:107: any INPUT, TEXTAREA or contenteditable, not a dropdown); m2c1 L-4: any input, a checkbox included
+  function aoKeyIgnoredText(aoCode) {
+    const aoW = { editable: "in a form field (any input, such as a text box or a checkbox, a dropdown or a text area) or an editable field",
+                  textfield: "in a form field other than a dropdown (any input, such as a text box or a checkbox, or a text area) or an editable field",
+                  confirm: "while a Trading Terminal confirmation is open (the status bar's or the Risk card's)",
+                  legacy: "while the Risk Controls panel's Clear or the Paper Bot panel's Enable is armed for its second press",
+                  modal: "while the stock detail window is open",
+                  repeat: "when the key repeats (held down)", mods: "with Ctrl, Alt or Meta", navmods: "with Ctrl, Shift or Meta",
+                  held: "while a mouse button or Space is held down on the status bar or a TRADE card", open: "while this help is already open" };
+    return Object.prototype.hasOwnProperty.call(aoW, aoCode) ? aoW[aoCode] : null;
+  }
+  // the fixed safety statement (D-M2c-9, the owner's final text): one place, used by the panel and asserted word for word by a Node test
+  function aoHelpSafety() { return "No keyboard shortcut runs a trading or safety action. Emergency Stop, Clear, Pause, Resume, Paper Auto and the watchlist are only ever changed from this page by pressing their own buttons, and no shortcut places, changes or cancels an order. The Trading Terminal's Emergency Stop and Clear always ask for confirmation first; the Risk Controls panel under View details stops on its first press."; }
+  // plain focus guidance, true to M2b and m2bf as built (each sentence pinned by a Node test against the code it describes)
+  function aoHelpFocus() {
+    return ["Tab and Shift+Tab move between controls; the Trading Terminal's controls show a focus ring.",
+            "Focus stays on the same control when the status bar, the TRADE cards, POSITIONS or ACTIVITY refresh, if that control is still there; a focused Confirm's focus goes to its Cancel instead.",
+            "When a Trading Terminal confirmation opens (the status bar's or the Risk card's), focus goes to its Cancel button, never to Confirm.",
+            "Escape closes that confirmation without acting. When focus was in the confirmation's own area (the status bar for the bar's, the TRADE cards for the Risk card's), it goes back to the button that opened the confirmation; otherwise it stays where it is. Escape does nothing while a mouse button or Space is held down on the status bar or a TRADE card.",
+            "No shortcut activates a Confirm button: Escape never confirms, and focus never moves onto a Confirm by itself.",
+            "On POSITIONS, each position card opens with Enter or Space on its Details button.",
+            "This help closes with Escape, its Close button or the Keyboard help button. Close and the Keyboard help button return focus to where you opened it from, or to the Keyboard help button if that control is gone or cannot take focus; so does Escape while focus is in this help."];
+  }
+  // what the panel shows, from the table: one row per table row, in its order, with where the key is ignored
+  function aoHelpModel(aoTable) {
+    const aoRows = Array.isArray(aoTable) ? aoTable : [];
+    return { title: "Keyboard help", keysTitle: "Shortcuts", focusTitle: "Moving around with the keyboard", safetyTitle: "Safety",
+             rows: aoRows.map((aoR) => {
+               const aoWhere = (Array.isArray(aoR.ignored) ? aoR.ignored : []).map(aoKeyIgnoredText).filter(Boolean);
+               return { id: String(aoR.id), keys: String(aoR.keys), does: String(aoR.does), ignored: aoWhere.length ? `Ignored ${aoWhere.join("; ")}.` : "", note: String(aoR.note || "") };
+             }),
+             focus: aoHelpFocus(), safety: aoHelpSafety() };
+  }
+  // the panel's nodes, built with createElement and textContent only (every text is set as text, never parsed as markup); closed (hidden) until opened
+  function aoHelpBuild(aoDoc, aoModel) {
+    const aoMk = (aoTag, aoCls, aoText) => { const aoN = aoDoc.createElement(aoTag); if (aoCls) aoN.className = aoCls; if (aoText !== undefined && aoText !== null) aoN.textContent = String(aoText); return aoN; };
+    const aoP = aoMk("section", "ao-help");
+    aoP.id = "ao-help"; aoP.hidden = true; aoP.tabIndex = -1;
+    aoP.setAttribute("role", "dialog"); aoP.setAttribute("aria-modal", "false"); aoP.setAttribute("aria-labelledby", "ao-help-t");
+    const aoH = aoMk("h2", "ao-help-title", aoModel.title); aoH.id = "ao-help-t";
+    const aoClose = aoMk("button", "pui-link ao-help-close", "Close"); aoClose.type = "button"; aoClose.id = "ao-help-close"; aoClose.setAttribute("aria-label", "Close keyboard help");
+    aoP.appendChild(aoH); aoP.appendChild(aoClose);
+    aoP.appendChild(aoMk("h3", "ao-help-sub", aoModel.keysTitle));
+    const aoList = aoMk("dl", "ao-help-keys");
+    for (const aoR of aoModel.rows) {
+      const aoDt = aoMk("dt", "ao-help-key", aoR.keys); aoDt.dataset.aoKey = aoR.id;
+      aoList.appendChild(aoDt);
+      aoList.appendChild(aoMk("dd", "ao-help-does", aoR.does));
+      if (aoR.ignored) aoList.appendChild(aoMk("dd", "ao-help-ignored", aoR.ignored));
+      if (aoR.note) aoList.appendChild(aoMk("dd", "ao-help-ignored", aoR.note));
+    }
+    aoP.appendChild(aoList);
+    aoP.appendChild(aoMk("h3", "ao-help-sub", aoModel.focusTitle));
+    const aoUl = aoMk("ul", "ao-help-focus");
+    for (const aoLine of aoModel.focus) aoUl.appendChild(aoMk("li", "", aoLine));
+    aoP.appendChild(aoUl);
+    aoP.appendChild(aoMk("h3", "ao-help-sub", aoModel.safetyTitle));
+    aoP.appendChild(aoMk("p", "ao-help-safety", aoModel.safety));
+    return { panel: aoP, close: aoClose };
+  }
+  function aoHelpIsOpen() { const aoH = aoStore().help; return !!(aoH && aoH.open === true); }
+  // opens the help (only ever opens: "?" and the button while closed): focus into the panel, its opener remembered. Never a Confirm as the opener
+  function aoHelpOpen(aoFrom) {
+    try {
+      if (typeof document === "undefined" || aoHelpIsOpen()) return false;
+      const aoP = $("ao-help"), aoBtn = $("ao-help-btn");
+      if (!aoP || !aoBtn) return false;
+      const aoOk = !!aoFrom && aoFrom !== document.body && typeof aoFrom.focus === "function" && !(aoFrom.dataset && /-confirm$/.test(String(aoFrom.dataset.pui || "")));
+      aoStore().help = { open: true, opener: aoOk ? aoFrom : aoBtn };
+      aoP.hidden = false;
+      aoBtn.setAttribute("aria-expanded", "true");
+      aoP.focus();
+      return true;
+    } catch (aoE) { return false; }
+  }
+  // closes the help. Escape (D-M2c-5): focus goes back to the opener only if it was inside the panel or lost (the page body or nothing); otherwise it
+  // stays. Close and the Keyboard help button: always back to the opener. An opener no longer in the page, or one that does not take focus (in a section
+  // that is now hidden, m2c1 L-3): the Keyboard help button
+  function aoHelpClose(aoHow) {
+    try {
+      if (typeof document === "undefined" || !aoHelpIsOpen()) return false;
+      const aoP = $("ao-help"), aoBtn = $("ao-help-btn");
+      const aoA = document.activeElement;
+      const aoInside = !aoA || aoA === document.body || !!(aoP && aoP.contains(aoA));
+      const aoOpener = aoStore().help.opener;
+      aoStore().help = { open: false, opener: null };
+      aoStore().helpClosedDuringKey = true;                                        // D-M2c-14: a held Enter's later repeats are stopped
+      if (aoP) aoP.hidden = true;
+      if (aoBtn) aoBtn.setAttribute("aria-expanded", "false");
+      if (aoHow === "escape" && !aoInside) return true;
+      const aoTo = aoOpener && aoOpener.isConnected !== false && typeof aoOpener.focus === "function" ? aoOpener : aoBtn;
+      if (aoTo) aoTo.focus();
+      if (aoBtn && aoTo !== aoBtn && document.activeElement !== aoTo) aoBtn.focus();   // m2c1 L-3: an opener that cannot take focus (a hidden section's)
+      return true;
+    } catch (aoE) { return false; }
+  }
+  // D-M2c-14 (m2c1, the reviewer's rule): whether the help has closed since the current Enter's first keydown (aoHelpClose sets the flag, a first Enter
+  // keydown clears it). Only those repeats are stopped; a held Enter during which the help did not close (a legacy panel's, a field's, the same button's) is
+  // left exactly as it was. A repeat always follows its own first keydown, so the flag is never stale for it
+  function aoHelpHeldEnter() { return aoStore().helpClosedDuringKey === true; }
+  // the Keyboard help button toggles the help; the panel's Close button closes it
+  function aoOnHelpClick(aoE) {
+    try {
+      const aoT = aoE && aoE.currentTarget;
+      if (!aoT) return;
+      if (aoT.id === "ao-help-btn") { if (aoHelpIsOpen()) aoHelpClose("button"); else aoHelpOpen(aoT); return; }
+      aoHelpClose("close");
+    } catch (aoErr) { /* focus only */ }
+  }
+  // the wiring, called once from aoMountKeys: the button at the end of the section bar (every section) and the closed panel directly after the bar
+  function aoMountHelp() {
+    try {
+      const aoS = aoStore();
+      if (aoS.helpMounted || typeof document === "undefined") return;
+      const aoNav = $("pui-nav");
+      if (!aoNav) return;
+      aoS.helpMounted = true;
+      aoS.help = { open: false, opener: null };
+      const aoTool = document.createElement("span"); aoTool.className = "ao-help-tool";
+      const aoBtn = document.createElement("button"); aoBtn.type = "button"; aoBtn.id = "ao-help-btn"; aoBtn.className = "pui-link ao-help-btn"; aoBtn.textContent = "Keyboard help";
+      aoBtn.setAttribute("aria-expanded", "false"); aoBtn.setAttribute("aria-controls", "ao-help"); aoBtn.setAttribute("aria-keyshortcuts", "?");
+      aoTool.appendChild(aoBtn);
+      const aoBuilt = aoHelpBuild(document, aoHelpModel(aoKeyTable()));
+      aoNav.appendChild(aoTool);                                                   // the one node AO adds to main's section bar
+      aoNav.insertAdjacentElement("afterend", aoBuilt.panel);                      // the closed panel, directly after the section bar
+      aoBtn.addEventListener("click", aoOnHelpClick);
+      aoBuilt.close.addEventListener("click", aoOnHelpClick);
+    } catch (aoE) { /* the shell works without the help */ }
+  }
+  // Task AO M2c: end of the keyboard help
+
+  // Task AO P1 (Chart and Trade Layout; CHART_UX_DESIGN_NOTE_2026-11-22 with decisions D-1 to D-16): the chart's timeframes 1H, 1D, 1W, 6M and 1Y with honest
+  // windows, coverage and states, the chart header and its timeframe selector, the OHLCV legend, the Expand view and the folded watchlist. Display only: the
+  // bars come from the page's own 1-minute candles (Trader View's stream) and one GET of the terminal candles route (limit=2000) per symbol switch, cached
+  // (a side-effect-free market read, design section 3); nothing subscribes, posts or decides anything, and no control changes. 6M and 1Y have no daily
+  // source, so they draw nothing and say so. trader_view.js draws only what aoChartView returns (its aoAttach hook), so no 1-minute bar is ever drawn
+  // under a 1W, 6M or 1Y label. The timeframe is the one value stored (this browser only, D-14; aoTfRead / aoTfWrite). Every text reaches the page through
+  // textContent (no markup string), no timer: the 2 s tick (aoTick) and the chart's own paints drive it. "ao" names only; function declarations and one
+  // constant. P1 fix round (m3p1b): the clock decides "current minute" and "in progress"; a history read unanswered after AO_HISTORY_WAIT_MS is shown as
+  // not arrived (checked by the 2 s tick's render, no timer) and Load again supersedes it with exactly one new read; Expand only in the default layout
+  //
+  const AO_HISTORY_WAIT_MS = 15000;                                            // a history read still unanswered after this is shown as not arrived (Load again)
+  function aoTfList() { return ["1H", "1D", "1W", "6M", "1Y"]; }
+  function aoMonth(aoI) { return ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][aoI] || "?"; }
+  // the page's chart state; overlays is the private overlay registry (D-5): { id, appliesTo(tf), render(bars, tf) }, empty in P1 (AO-2's markers later);
+  // gen is each symbol's read generation (raised when Load again supersedes a read), superseded the page's count of superseded reads not yet answered
+  function aoChartStore() {
+    const aoS = aoStore();
+    if (!aoS.chart) aoS.chart = { tf: "1D", tfRead: false, attached: false, cache: {}, loading: {}, error: {}, gen: {}, superseded: 0, sym: null, xTime: null, forced: null, expanded: false, wlOpen: false, win: null, stream: null, nodes: null, overlays: [] };
+    return aoS.chart;
+  }
+  // Trader View's own state (its exported getter: a read)
+  function aoTvState() { return G.TraderView && G.TraderView.state ? G.TraderView.state : null; }
+  // the timeframe model: the allow-list, 1D for anything else (D-14); 6M and 1Y are kept as chosen and have no bars
+  function aoTimeframeModel(aoStored) {
+    const aoOk = typeof aoStored === "string" && aoTfList().includes(aoStored);
+    const aoTf = aoOk ? aoStored : "1D";
+    return { tf: aoTf, valid: aoOk, available: aoTf === "1H" || aoTf === "1D" || aoTf === "1W", interval: aoTf === "1W" ? "15-min bars" : aoTf === "1H" || aoTf === "1D" ? "1-min bars" : null };
+  }
+  // a bar time (epoch seconds) in New York time; UTC (labelled so) only where the browser has no time zone data
+  function aoEtFmt() {
+    if (aoEtFmt.v === undefined) {
+      try { aoEtFmt.v = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }); }
+      catch (aoE) { aoEtFmt.v = null; }
+    }
+    return aoEtFmt.v;
+  }
+  function aoEt(aoSec) {
+    if (aoSec == null || !isFinite(Number(aoSec))) return null;
+    const aoKey = Number(aoSec), aoMemo = aoEt.m || (aoEt.m = new Map());
+    if (aoMemo.has(aoKey)) return aoMemo.get(aoKey);
+    const aoD = new Date(aoKey * 1000);
+    if (isNaN(aoD.getTime())) return null;
+    let aoOut = null;
+    const aoF = aoEtFmt();
+    if (aoF) {
+      try {
+        const aoP = {};
+        for (const aoX of aoF.formatToParts(aoD)) aoP[aoX.type] = aoX.value;
+        const aoH = Number(aoP.hour) % 24, aoM = Number(aoP.minute), aoMo = Number(aoP.month);
+        aoOut = { tz: "ET", wd: aoP.weekday, date: `${aoP.year}-${aoP.month}-${aoP.day}`, day: `${Number(aoP.day)} ${aoMonth(aoMo - 1)}`, hm: `${String(aoH).padStart(2, "0")}:${String(aoM).padStart(2, "0")}`,
+                  min: aoH * 60 + aoM, y: String(aoP.year), mon: aoMonth(aoMo - 1) };
+      } catch (aoE) { aoOut = null; }
+    }
+    if (!aoOut) {
+      const aoIso = aoD.toISOString();
+      aoOut = { tz: "UTC", wd: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][aoD.getUTCDay()], date: aoIso.slice(0, 10), day: `${aoD.getUTCDate()} ${aoMonth(aoD.getUTCMonth())}`, hm: aoIso.slice(11, 16),
+                min: aoD.getUTCHours() * 60 + aoD.getUTCMinutes(), y: String(aoD.getUTCFullYear()), mon: aoMonth(aoD.getUTCMonth()) };
+    }
+    if (aoMemo.size > 20000) aoMemo.clear();
+    aoMemo.set(aoKey, aoOut);
+    return aoOut;
+  }
+  // the US regular session by the clock (Monday to Friday, 09:30 <= t < 16:00 New York time; no holiday calendar, as market_real.py's session hint)
+  function aoRth(aoP) { return !!aoP && aoP.tz === "ET" && ["Mon", "Tue", "Wed", "Thu", "Fri"].includes(aoP.wd) && aoP.min >= 570 && aoP.min < 960; }
+  // the page's minutes: the history read and Trader View's stream, one bar per minute (the stream's own wins), oldest first; malformed rows dropped
+  function aoMergeMinutes(aoHist, aoStream) {
+    const aoBy = new Map();
+    for (const aoList of [aoHist, aoStream]) {
+      for (const aoC of Array.isArray(aoList) ? aoList : []) {
+        if (!aoC || !isFinite(Number(aoC.time)) || ![aoC.open, aoC.high, aoC.low, aoC.close].every((aoV) => aoV != null && isFinite(Number(aoV)))) continue;
+        aoBy.set(Number(aoC.time), aoC);
+      }
+    }
+    return [...aoBy.keys()].sort((aoA, aoB) => aoA - aoB).map((aoT) => aoBy.get(aoT));
+  }
+  // 15-minute buckets aligned to 15-minute New York boundaries (whole-hour offsets, so time - time % 900): O the first open, H the highest, L the lowest,
+  // C the last close, V the sum; a missing minute stays missing (minutes counts the bars in the bucket). The clock decides "in progress": only the last
+  // bucket, and only while the clock (aoNowMs) is inside its 15-minute window; a bucket the clock has left, or no clock given, is never in progress
+  function aoAggregate15m(aoMinutes, aoNowMs) {
+    const aoOut = [];
+    let aoK = null;
+    for (const aoC of Array.isArray(aoMinutes) ? aoMinutes : []) {
+      const aoT = Number(aoC.time), aoStart = aoT - (((aoT % 900) + 900) % 900);
+      if (!aoK || aoK.time !== aoStart) {
+        aoK = { time: aoStart, open: Number(aoC.open), high: Number(aoC.high), low: Number(aoC.low), close: Number(aoC.close), volume: Number(aoC.volume) || 0, minutes: 1, lastMinute: aoT, bucket: 900, progress: false };
+        aoOut.push(aoK);
+      } else {
+        aoK.high = Math.max(aoK.high, Number(aoC.high)); aoK.low = Math.min(aoK.low, Number(aoC.low)); aoK.close = Number(aoC.close);
+        aoK.volume += Number(aoC.volume) || 0; aoK.minutes += 1; aoK.lastMinute = aoT;
+      }
+    }
+    const aoNow = aoNowMs != null && isFinite(Number(aoNowMs)) ? Number(aoNowMs) / 1000 : null;
+    if (aoK) aoK.progress = aoNow !== null && aoNow >= aoK.time && aoNow < aoK.time + 900;
+    return aoOut;
+  }
+  // the window each timeframe shows (D-3, D-4). Real data: 1H the 60 one-minute slots ending at the current minute; 1D the regular session of the newest New
+  // York date that has one; 1W the regular sessions of the newest five such dates, in 15-minute buckets. The simulator has no exchange sessions (its minutes
+  // run around the clock): 1H the same clock window, 1D its newest 390 minutes, 1W all its minutes. 6M and 1Y: nothing
+  function aoSelectWindow(aoBars, aoTf, aoMode, aoNowMs) {
+    const aoAll = Array.isArray(aoBars) ? aoBars : [], aoReal = aoMode === "real", aoNow = Number(aoNowMs) / 1000;
+    const aoOut = { tf: aoTf, real: aoReal, minutes: [], bars: [], days: [], ext: false, partial: false };
+    if (aoTf !== "1H" && aoTf !== "1D" && aoTf !== "1W") return aoOut;
+    if (aoTf === "1H") {
+      const aoEnd = Math.floor(aoNow / 60) * 60, aoStart = aoEnd - 59 * 60;
+      aoOut.minutes = aoAll.filter((aoC) => Number(aoC.time) >= aoStart && Number(aoC.time) <= aoEnd);
+      aoOut.ext = aoReal && aoOut.minutes.some((aoC) => !aoRth(aoEt(aoC.time)));
+    } else if (!aoReal) {
+      aoOut.minutes = aoTf === "1D" ? aoAll.slice(-390) : aoAll.slice();
+    } else {
+      const aoIn = aoAll.filter((aoC) => aoRth(aoEt(aoC.time)));
+      const aoDays = [...new Set(aoIn.map((aoC) => aoEt(aoC.time).date))].sort();
+      aoOut.days = aoTf === "1D" ? aoDays.slice(-1) : aoDays.slice(-5);
+      aoOut.minutes = aoIn.filter((aoC) => aoOut.days.includes(aoEt(aoC.time).date));
+    }
+    aoOut.bars = aoTf === "1W" ? aoAggregate15m(aoOut.minutes, aoNowMs) : aoOut.minutes.slice();
+    aoOut.partial = aoTf === "1W" && aoOut.minutes.length > 0 && (!aoReal || aoOut.days.length < 5);
+    return aoOut;
+  }
+  // the coverage line under the legend: what the window holds, never more
+  function aoCoverageText(aoWin, aoNowMs) {
+    if (!aoWin || !Array.isArray(aoWin.minutes) || !aoWin.minutes.length) return "";
+    const aoM = aoWin.minutes, aoF = aoEt(aoM[0].time), aoL = aoEt(Number(aoM[aoM.length - 1].time) + 60);
+    if (!aoF || !aoL) return "";
+    if (aoWin.tf === "1H") return `Last hour · ${aoM.length} of 60 minutes have bars${aoWin.ext ? " · includes extended hours" : ""}`;
+    if (aoWin.tf === "1D") {
+      if (!aoWin.real) return `SIMULATED · latest ${aoM.length} minutes (no exchange sessions)`;
+      const aoToday = aoEt(Number(aoNowMs) / 1000);
+      return `${aoToday && aoToday.date === aoF.date ? "Today" : "Last session"} · ${aoF.wd} ${aoF.day} · regular session 09:30–16:00 ${aoF.tz}`;
+    }
+    if (aoWin.tf === "1W") {
+      if (!aoWin.real) return `1W · SIMULATED · ${aoF.day} ${aoF.hm} → ${aoL.day} ${aoL.hm} ${aoF.tz} · ${Math.floor(aoM.length / 60)} h ${aoM.length % 60} min of simulated minutes (no trading sessions)`;
+      // the true cause (F5): the page's own read of the latest 2000 one-minute bars (extended hours included), and a first session cut after its open
+      return `1W · showing ${aoF.day} ${aoF.hm} → ${aoL.day} ${aoL.hm} ${aoF.tz} · ${aoWin.days.length} of 5 trading days have bars${aoF.min > 570 ? ` · first day from ${aoF.hm}` : ""} (the chart reads the latest 2000 one-minute bars, extended hours included; the feed keeps about 5 calendar days)`;
+    }
+    return "";
+  }
+  // the chart's state, in this order: UNAVAILABLE (6M, 1Y), LEGACY (main's own empty state speaks: chartModel CLOSED, NO_DATA or DISCONNECTED), ERROR (the
+  // history read failed and nothing is cached), ERROR (the read is unanswered after AO_HISTORY_WAIT_MS by the clock: Load again, or at the cap of superseded
+  // reads no button and the reason), LOADING, EMPTY (the window holds no bar), OK. AO's states never toggle body.pui-chart-empty
+  function aoChartStateModel(aoX) {
+    const aoI = aoX && typeof aoX === "object" ? aoX : {};
+    const aoTf = aoTimeframeModel(aoI.tf).tf, aoSym = aoI.sym ? String(aoI.sym) : "this ticker";
+    if (aoTf === "6M" || aoTf === "1Y") {
+      return { kind: "UNAVAILABLE", title: `${aoTf} history is not available in this build.`,
+               text: `The app has only ~5 days of 1-minute bars and no daily-bar source yet, so no ${aoTf === "6M" ? "6-month" : "1-year"} chart is shown, and none is substituted.`, act: "show1d", actText: "Show 1D" };
+    }
+    if (["CLOSED", "NO_DATA", "DISCONNECTED"].includes(aoI.legacyKind)) return { kind: "LEGACY", title: "", text: "", act: null, actText: "" };
+    if (!aoI.cached && aoI.error) {
+      return { kind: "ERROR", title: "Chart history did not load.", text: `Couldn't load chart history (${String(aoI.error)}). Nothing shown is from another timeframe.`, act: "reload", actText: "Load again" };
+    }
+    if (!aoI.cached && !!aoI.loadingSince && Number(aoI.now) - Number(aoI.loadingSince) >= AO_HISTORY_WAIT_MS) {
+      if (aoI.capped !== false) {                                                // at the cap (or not known): no button, and why
+        return { kind: "ERROR", title: "Chart history did not arrive within 15 s.",
+                 text: "Nothing shown is from another timeframe. Load again is not offered while an earlier chart history read on this page has not answered.", act: null, actText: "" };
+      }
+      return { kind: "ERROR", title: "Chart history did not arrive within 15 s.", text: "Nothing shown is from another timeframe.", act: "reload", actText: "Load again" };
+    }
+    if (!aoI.cached || aoI.legacyKind === "LOADING") {
+      const aoLong = !!aoI.loadingSince && Number(aoI.now) - Number(aoI.loadingSince) > PENDING_GRACE_MS;
+      return { kind: "LOADING", title: `Loading ${aoTf} · ${aoSym}…`, text: aoLong ? "Chart history is taking longer than 8 s to load." : "", act: null, actText: "" };
+    }
+    if (!(Number(aoI.count) > 0)) {
+      if (aoTf === "1H") return { kind: "EMPTY", title: "No bars in the last hour.", text: aoI.sessionOpen === false ? "Market closed: try 1D (last session)." : `No 1-minute bars for ${aoSym} in the last 60 minutes.`, act: "show1d", actText: "Show 1D" };
+      return { kind: "EMPTY", title: `No ${aoI.real ? "regular-session " : ""}bars for ${aoSym} in the minute history.`, text: "", act: aoTf === "1D" ? null : "show1d", actText: aoTf === "1D" ? "" : "Show 1D" };
+    }
+    return { kind: "OK", title: "", text: "", act: null, actText: "" };
+  }
+  // freshness (D-12): STALE when Trader View's stream is not connected, or when the newest bar ended more than 5 minutes ago by this browser's clock while that
+  // bar is from today's regular session and the session is open by the clock (the simulator: at any time). Otherwise the last bar's time and age
+  function aoStaleModel(aoX) {
+    const aoI = aoX && typeof aoX === "object" ? aoX : {};
+    const aoP = aoI.last != null ? aoEt(aoI.last) : null, aoNow = Number(aoI.now) / 1000;
+    const aoBar = aoP ? `last bar ${aoP.hm} ${aoP.tz}` : "no bar yet";
+    if (aoI.conn !== "connected") return { stale: true, text: `STALE · stream disconnected · ${aoBar}` };
+    if (!aoP) return { stale: false, text: aoBar };
+    const aoAge = Math.max(0, aoNow - (Number(aoI.last) + 60)), aoMin = Math.floor(aoAge / 60), aoToday = aoEt(aoNow);
+    const aoOpen = aoRth(aoToday), aoLive = aoI.real ? aoOpen && !!aoToday && aoToday.date === aoP.date : true;
+    if (aoLive && aoAge > 300) return { stale: true, text: `STALE · ${aoBar} · ${aoMin} min ago` };
+    if (!aoLive) return { stale: false, text: `${aoBar} ${aoP.wd} · ${aoOpen ? "no bar from today's session yet" : "market closed"} (clock-based)` };
+    return { stale: false, text: `${aoBar} · ${aoMin < 1 ? "under 1 min" : `${aoMin} min`} ago` };
+  }
+  // the OHLCV legend for one bar: a minute (time in New York) or a 15-minute bucket (its window, its minutes, in progress). The clock (aoNowMs, the
+  // render's) decides both live labels: "current minute" only for the newest bar, not final, whose minute is the clock's current minute; "in progress" only
+  // for the bucket aoAggregate15m marked so, while the clock is still inside its window (a paint long ago never keeps it); no clock given: neither label
+  function aoLegendText(aoK, aoNewest, aoNowMs) {
+    if (!aoK) return "";
+    const aoNowS = aoNowMs != null && isFinite(Number(aoNowMs)) ? Number(aoNowMs) / 1000 : null, aoNowMin = aoNowS === null ? null : Math.floor(aoNowS / 60);
+    const aoLive = aoK.progress === true && aoNowS !== null && aoNowS >= Number(aoK.time) && aoNowS < Number(aoK.time) + 900;
+    const aoNum = (aoV) => (aoV == null || !isFinite(Number(aoV)) ? "—" : Number(aoV).toFixed(2));
+    const aoVol = isFinite(Number(aoK.volume)) ? Math.round(Number(aoK.volume)).toLocaleString("en-US") : "—";
+    const aoP = aoEt(aoK.time);
+    let aoWhen = aoP ? `${aoP.wd} ${aoP.day} ${aoP.hm} ${aoP.tz}` : "—";
+    if (aoK.bucket === 900 && aoP) {
+      const aoE = aoEt(Number(aoK.time) + 840);
+      aoWhen = `${aoP.wd} ${aoP.day} ${aoP.hm}–${aoE ? aoE.hm : "?"} ${aoP.tz} · 15-min bucket · ${aoK.minutes} of 15 minutes have bars${aoLive ? " · in progress" : ""}`;
+    } else if (aoNewest && aoK.final === false && aoNowMin !== null && Math.floor(Number(aoK.time) / 60) === aoNowMin) aoWhen += " · current minute";
+    return `O ${aoNum(aoK.open)} H ${aoNum(aoK.high)} L ${aoNum(aoK.low)} C ${aoNum(aoK.close)} V ${aoVol} · ${aoWhen}`;
+  }
+  // the axis and crosshair labels in New York time (D-7): kind 0-4 are Lightweight Charts' tick mark types (year, month, day, time, time with seconds)
+  function aoTimeFormat(aoSec, aoKind) {
+    const aoP = aoEt(aoSec);
+    if (!aoP) return "";
+    if (aoKind === 0) return aoP.y;
+    if (aoKind === 1) return aoP.mon;
+    if (aoKind === 2) return aoP.day;
+    if (aoKind === 3 || aoKind === 4) return aoP.hm;
+    return `${aoP.wd} ${aoP.day} ${aoP.hm} ${aoP.tz}`;
+  }
+  // the stored timeframe (D-14): the two storage lines, each inside try / catch; anything invalid or unreadable is 1D, and nothing is written on a read
+  function aoTfRead() {
+    try { return aoTimeframeModel(G.localStorage.getItem("pui.chart.timeframe")).tf; } catch (aoE) { return "1D"; }
+  }
+  function aoTfWrite(aoTf) {
+    try { G.localStorage.setItem("pui.chart.timeframe", aoTimeframeModel(aoTf).tf); } catch (aoE) { /* this page view keeps the choice */ }
+  }
+  // a symbol switch: one history read per switch, a read under 60 s old reused (design section 3); the hovered bar, the folded watchlist and any earlier failure reset
+  function aoChartSymbol(aoSym) {
+    const aoC = aoChartStore();
+    if (aoSym === aoC.sym) return;
+    aoC.sym = aoSym; aoC.xTime = null; aoC.wlOpen = false;
+    if (aoSym) aoC.error[aoSym] = null;
+    const aoOld = aoSym ? aoC.cache[aoSym] : null;
+    if (aoOld && Date.now() - aoOld.at >= 60000) delete aoC.cache[aoSym];
+  }
+  // the view trader_view.js draws: the timeframe's bars from the cached history and the stream's minutes; nothing at all for 6M, 1Y, or while no history
+  // for this symbol has arrived (LOADING, ERROR)
+  function aoChartView(aoList, aoSym) {
+    const aoC = aoChartStore(), aoTv = aoTvState();
+    aoChartSymbol(aoSym || null);
+    aoC.stream = Array.isArray(aoList) ? aoList : [];
+    const aoHist = aoSym && aoC.cache[aoSym] ? aoC.cache[aoSym].bars : null;
+    if (!aoTimeframeModel(aoC.tf).available || !aoHist) { aoC.win = { tf: aoC.tf, sym: aoSym || null, real: !!(aoTv && aoTv.mode === "real"), minutes: [], bars: [], days: [], ext: false, partial: false }; return []; }
+    const aoWin = aoSelectWindow(aoMergeMinutes(aoHist, aoC.stream), aoC.tf, aoTv && aoTv.mode, Date.now());
+    aoWin.sym = aoSym;
+    aoC.win = aoWin;
+    return aoWin.bars;
+  }
+  // after each paint: the history read when this symbol has none yet (one per switch), the overlay registry, the header, legend and states
+  function aoChartAfter(aoBars, aoSym) {
+    const aoC = aoChartStore();
+    if (aoSym && aoTimeframeModel(aoC.tf).available && !aoC.cache[aoSym] && !aoC.loading[aoSym] && !aoC.error[aoSym]) aoChartLoad(aoSym);
+    for (const aoO of aoC.overlays) { try { if (aoO.appliesTo(aoC.tf)) aoO.render(aoBars, aoC.tf); } catch (aoE) { /* display only */ } }
+    aoChartRender();
+  }
+  // the one read: a GET of the terminal candles route with limit=2000 (market data only, no write, no evaluation); at most 8 symbols kept. The read keeps
+  // the symbol's generation it started under: once Load again has superseded it (aoChartLoadAgain raised the generation), its answer, success or failure,
+  // is ignored entirely (no cache, no error, no flag, no repaint); only the page's count of superseded unanswered reads goes down
+  function aoChartLoad(aoSym) {
+    const aoC = aoChartStore(), aoGen = aoC.gen[aoSym] || 0;
+    const aoLate = () => (aoC.gen[aoSym] || 0) !== aoGen;
+    aoC.loading[aoSym] = Date.now();
+    getJson(`/api/terminal/candles/${encodeURIComponent(aoSym)}?limit=2000`)
+      .then((aoD) => {
+        if (aoLate()) return;
+        aoC.cache[aoSym] = { at: Date.now(), bars: Array.isArray(aoD && aoD.candles) ? aoD.candles : [] };
+        const aoKeep = Object.keys(aoC.cache).sort((aoA, aoB) => aoC.cache[aoB].at - aoC.cache[aoA].at).slice(8);
+        for (const aoOld of aoKeep) delete aoC.cache[aoOld];
+      })
+      .catch((aoErr) => { if (!aoLate()) aoC.error[aoSym] = String((aoErr && aoErr.message) || "request failed"); })
+      .then(() => {
+        if (aoLate()) { aoC.superseded = Math.max(0, (Number(aoC.superseded) || 0) - 1); return; }   // a superseded read has answered: nothing else changes
+        aoC.loading[aoSym] = 0; const aoTv = aoTvState(); if (aoTv && aoTv.active === aoSym) aoChartRepaint(); else aoChartRender();
+      });
+  }
+  // the page's superseded history reads that have not answered: with one, Load again is not offered and refused, so a Load again chain never has more than
+  // 2 unanswered reads (that one and the current one; each holds one of the browser's connections); the cap lifts once it answers
+  function aoChartCapped() { return (Number(aoChartStore().superseded) || 0) >= 1; }
+  // Load again (one manual read per press), re-checked here and never trusted from the button. A failed read: its failure is cleared and the chart redrawn,
+  // so the guarded read in aoChartAfter runs once (as before). A read still unanswered after AO_HISTORY_WAIT_MS by the clock (aoNowMs): it is superseded
+  // (the symbol's generation raised, so its late answer is ignored; the in-flight flag cleared) and the redraw starts exactly one new read through the same
+  // guard. Anything else (a read inside the deadline, history cached, 6M or 1Y, the cap reached) sends nothing
+  function aoChartLoadAgain(aoSym, aoNowMs) {
+    const aoC = aoChartStore();
+    if (!aoSym || !aoTimeframeModel(aoC.tf).available || aoC.cache[aoSym]) { aoChartRender(); return false; }
+    if (aoC.error[aoSym]) { aoC.error[aoSym] = null; aoChartRepaint(); return true; }
+    const aoAt = Number(aoC.loading[aoSym]) || 0;
+    if (!aoAt || !(Number(aoNowMs) - aoAt >= AO_HISTORY_WAIT_MS) || aoChartCapped()) { aoChartRender(); return false; }
+    aoC.gen[aoSym] = (aoC.gen[aoSym] || 0) + 1;
+    aoC.superseded = (Number(aoC.superseded) || 0) + 1;
+    aoC.loading[aoSym] = 0;
+    aoChartRepaint();
+    return true;
+  }
+  // Trader View redraws the active ticker's minutes through the view (trader_view.js aoRepaint), then the header follows
+  function aoChartRepaint() {
+    try { if (G.TraderView && typeof G.TraderView.aoRepaint === "function") G.TraderView.aoRepaint(); } catch (aoE) { /* display only */ }
+    aoChartRender();
+  }
+  function aoChartExpanded() { return aoChartStore().expanded === true; }
+  // the default layout (body.pui-collapsed, the class main's setCollapsed sets): a read of the page; no document, no default layout
+  function aoChartDefaultLayout() { return typeof document !== "undefined" && !!document.body && document.body.classList.contains("pui-collapsed"); }
+  // Expand (D-6): the chart takes the full width at the same height, the watchlist is hidden and the Risk, Agent and Position cards follow below the chart
+  // in that order (F1); only in the default layout (F4: View details hides the button and refuses it; an Expand already on stays on there, so going back
+  // shows what the user left); never turned on while a status bar or Risk card confirmation is open; not stored
+  function aoChartExpand(aoOn) {
+    const aoC = aoChartStore();
+    if (aoOn && (state.barConfirm || state.confirm)) return false;                 // Escape reaches here only with no confirmation open (aoKeyAction's order)
+    if (aoOn && !aoChartDefaultLayout()) return false;                             // F4: View details keeps the Stage 5.5 layout
+    aoC.expanded = !!aoOn;
+    aoChartRender();
+    return true;
+  }
+  // a user's choice of timeframe: stored, then the chart redrawn through the view (a read follows only when this symbol has no history yet)
+  function aoTfSelect(aoTf) {
+    const aoM = aoTimeframeModel(aoTf);
+    if (!aoM.valid) return false;
+    const aoC = aoChartStore();
+    aoC.tf = aoM.tf; aoC.xTime = null;
+    aoTfWrite(aoM.tf);
+    aoChartRepaint();
+    return true;
+  }
+  // the selector's arrow keys (aoKeyAction kind "tf", D-15): the previous, next, first or last timeframe, chosen and focused (a radio group)
+  function aoTfKey(aoMove) {
+    const aoC = aoChartStore(), aoL = aoTfList(), aoI = aoL.indexOf(aoC.tf);
+    const aoNext = aoMove === "first" ? 0 : aoMove === "last" ? aoL.length - 1 : (aoI + (aoMove === "prev" ? -1 : 1) + aoL.length) % aoL.length;
+    aoTfSelect(aoL[aoNext]);
+    const aoB = aoC.nodes && aoC.nodes.radios ? aoC.nodes.radios[aoL[aoNext]] : null;
+    if (aoB && typeof aoB.focus === "function") aoB.focus({ preventScroll: true });
+    return aoL[aoNext];
+  }
+  function aoChartCrosshair(aoT) { aoChartStore().xTime = aoT == null ? null : Number(aoT); aoChartRender(); }
+  // the header, legend and state overlay: AO's own nodes, built with createElement and textContent only
+  function aoChartBuild(aoDoc) {
+    const aoMk = (aoTag, aoCls, aoText) => { const aoN = aoDoc.createElement(aoTag); if (aoCls) aoN.className = aoCls; if (aoText != null) aoN.textContent = String(aoText); return aoN; };
+    const aoHead = aoMk("div", "ao-chart-head");
+    const aoName = aoMk("span", "ao-chart-title", "—"), aoSrc = aoMk("span", "ao-chart-src", ""), aoFresh = aoMk("span", "ao-chart-fresh", ""), aoPw = aoMk("span", "ao-chart-pw ao-off", "PARTIAL WEEK");
+    const aoGroup = aoMk("div", "ao-tf");
+    aoGroup.setAttribute("role", "radiogroup"); aoGroup.setAttribute("aria-label", "Chart timeframe");
+    const aoRadios = {};
+    for (const aoTf of aoTfList()) {
+      const aoB = aoMk("button", "ao-tf-btn", aoTf);
+      aoB.type = "button"; aoB.tabIndex = -1; aoB.dataset.aoTf = aoTf;
+      aoB.setAttribute("role", "radio"); aoB.setAttribute("aria-checked", "false");
+      aoGroup.appendChild(aoB);
+      aoRadios[aoTf] = aoB;
+    }
+    const aoWl = aoMk("button", "ao-chart-tool ao-chart-wl", "Watchlist ▾");
+    aoWl.type = "button"; aoWl.dataset.aoAct = "wl"; aoWl.setAttribute("aria-expanded", "false");
+    const aoExp = aoMk("button", "ao-chart-tool ao-chart-exp", "⤢ Expand");
+    aoExp.type = "button"; aoExp.dataset.aoAct = "expand"; aoExp.setAttribute("aria-pressed", "false");
+    for (const aoN of [aoName, aoSrc, aoFresh, aoPw, aoGroup, aoWl, aoExp]) aoHead.appendChild(aoN);
+    const aoLeg = aoMk("div", "ao-chart-legend ao-off"), aoOhlc = aoMk("div", "ao-leg-ohlc", ""), aoCov = aoMk("div", "ao-leg-cov", "");
+    aoLeg.appendChild(aoOhlc); aoLeg.appendChild(aoCov);
+    const aoSt = aoMk("div", "ao-chart-state ao-off");
+    aoSt.setAttribute("role", "status"); aoSt.dataset.aoChartState = "OK";
+    const aoStH = aoMk("h3", "ao-chart-state-t", ""), aoStP = aoMk("p", "ao-chart-state-p", ""), aoAct = aoMk("button", "ao-chart-tool ao-chart-act ao-off", "");
+    aoAct.type = "button";
+    aoSt.appendChild(aoStH); aoSt.appendChild(aoStP); aoSt.appendChild(aoAct);
+    return { head: aoHead, name: aoName, src: aoSrc, fresh: aoFresh, pw: aoPw, group: aoGroup, radios: aoRadios, wl: aoWl, exp: aoExp, legend: aoLeg, ohlc: aoOhlc, cov: aoCov,
+             state: aoSt, stH: aoStH, stP: aoStP, act: aoAct };
+  }
+  function aoSetText(aoEl, aoS) { if (aoEl && aoEl.textContent !== aoS) aoEl.textContent = aoS; }
+  function aoSetAttr(aoEl, aoK, aoV) { if (aoEl && aoEl.getAttribute(aoK) !== aoV) aoEl.setAttribute(aoK, aoV); }
+  // places AO's nodes once Trader View's chart exists (TRADE shown): the header before the chart frame (.tv-chart-wrap), the legend and the state overlay inside
+  // it, then the view attached. Returns whether the chart is ready
+  function aoChartEnsure() {
+    if (typeof document === "undefined" || activeLegacyTab() !== "trader" || !G.TraderView || typeof G.TraderView.aoAttach !== "function") return false;
+    const aoC = aoChartStore();
+    const aoWrap = q("#tv-body .tv-chart-wrap");
+    if (!aoWrap) return false;
+    if (!aoC.tfRead) { aoC.tf = aoTfRead(); aoC.tfRead = true; }
+    if (!aoC.nodes || !aoC.nodes.head.isConnected) {
+      aoC.nodes = aoChartBuild(document);
+      aoWrap.insertAdjacentElement("beforebegin", aoC.nodes.head);
+      aoWrap.appendChild(aoC.nodes.legend);
+      aoWrap.appendChild(aoC.nodes.state);
+      aoC.nodes.head.addEventListener("click", aoOnChartClick);
+      aoC.nodes.state.addEventListener("click", aoOnChartClick);
+      aoC.attached = false;
+    }
+    if (!aoC.attached) {
+      const aoAtt = G.TraderView.aoAttach({ view: aoChartView, after: aoChartAfter, crosshair: aoChartCrosshair, timeFormat: aoTimeFormat });
+      aoC.attached = !!aoAtt;
+    }
+    return true;
+  }
+  function aoChartTick() {
+    try { if (aoChartEnsure()) aoChartRender(); } catch (aoE) { /* display only: the chart keeps working without AO's header */ }
+  }
+  // the header's and the overlay's buttons: a timeframe, Show 1D, Load again (aoChartLoadAgain: at most one manual read, re-checked by the clock), Expand, Watchlist
+  function aoOnChartClick(aoE) {
+    try {
+      const aoB = aoE && aoE.target && typeof aoE.target.closest === "function" ? aoE.target.closest("[data-ao-tf], [data-ao-act]") : null;
+      if (!aoB || !aoB.dataset) return;
+      if (aoB.dataset.aoTf) { aoTfSelect(aoB.dataset.aoTf); return; }
+      const aoC = aoChartStore(), aoAct = aoB.dataset.aoAct, aoTv = aoTvState();
+      if (aoAct === "show1d") aoTfSelect("1D");
+      else if (aoAct === "reload") aoChartLoadAgain(aoTv && aoTv.active, Date.now());
+      else if (aoAct === "expand") { if (!(state.barConfirm || state.confirm)) aoChartExpand(!aoC.expanded); }
+      else if (aoAct === "wl") { aoC.wlOpen = !aoC.wlOpen; aoChartRender(); }
+    } catch (aoErr) { /* display only */ }
+  }
+  // what the header, legend and overlay show, from memory only
+  function aoChartModel(aoC, aoTv, aoNow) {
+    const aoSym = (aoTv && aoTv.active) || aoC.sym || "", aoReal = !!(aoTv && aoTv.mode === "real"), aoMod = aoTimeframeModel(aoC.tf);
+    const aoWin = aoC.win && aoC.win.sym === (aoSym || null) && aoC.win.tf === aoC.tf ? aoC.win : null;
+    const aoCount = aoC.forced === "EMPTY" ? 0 : aoWin ? aoWin.bars.length : 0;
+    const aoSt = aoChartStateModel({ tf: aoC.tf, sym: aoSym, real: aoReal, legacyKind: state.chartKind, cached: !!(aoSym && aoC.cache[aoSym]), loadingSince: aoC.loading[aoSym] || 0,
+                                     error: aoC.error[aoSym] || null, count: aoCount, now: aoNow, sessionOpen: aoReal ? aoRth(aoEt(aoNow / 1000)) : null, capped: aoChartCapped() });
+    const aoLastC = aoTv && aoTv.lastCandle ? aoTv.lastCandle.time : null;
+    let aoFresh = aoStaleModel({ conn: aoTv ? aoTv.connState : null, last: aoLastC, now: aoNow, real: aoReal });
+    if (aoC.forced === "STALE" && !aoFresh.stale) aoFresh = { stale: true, text: `STALE · ${aoFresh.text}` };
+    const aoTz = (aoEt(aoNow / 1000) || { tz: "ET" }).tz;
+    const aoBars = aoWin ? aoWin.bars : [];
+    const aoHover = aoC.xTime != null ? aoBars.find((aoK) => Number(aoK.time) === aoC.xTime) : null;
+    const aoShown = aoHover || (aoBars.length ? aoBars[aoBars.length - 1] : null);
+    const aoSrc = G.TraderRender && typeof G.TraderRender.sourceView === "function" && aoTv ? G.TraderRender.sourceView(aoTv.mode, "") : null;
+    return { sym: aoSym, tf: aoC.tf, state: aoSt, fresh: aoFresh, count: aoCount,
+             title: `${aoSym || "—"} · ${aoC.tf} · ${aoMod.interval || "daily bars not available"} · ${aoTz}`, source: aoSrc && aoSrc.label ? String(aoSrc.label) : "",
+             legend: aoSt.kind === "OK" ? aoLegendText(aoShown, aoShown === aoBars[aoBars.length - 1], aoNow) : "", coverage: aoSt.kind === "OK" ? aoCoverageText(aoWin, aoNow) : "",
+             partial: aoSt.kind === "OK" && !!(aoWin && aoWin.partial), confirm: !!(state.barConfirm || state.confirm), expanded: aoC.expanded === true, wlOpen: aoC.wlOpen === true };
+  }
+  function aoChartRender() {
+    try {
+      const aoC = aoChartStore(), aoN = aoC.nodes;
+      if (!aoN || typeof document === "undefined") return null;
+      const aoM = aoChartModel(aoC, aoTvState(), Date.now());
+      aoSetText(aoN.name, aoM.title);
+      aoSetText(aoN.src, aoM.source);
+      aoN.src.classList.toggle("ao-off", !aoM.source);
+      aoSetText(aoN.fresh, aoM.fresh.text);
+      aoSetAttr(aoN.fresh, "title", aoM.fresh.text);
+      aoN.fresh.classList.toggle("ao-stale", aoM.fresh.stale);
+      aoN.pw.classList.toggle("ao-off", !aoM.partial);
+      for (const aoTf of aoTfList()) {
+        const aoB = aoN.radios[aoTf], aoOn = aoTf === aoM.tf;
+        aoSetAttr(aoB, "aria-checked", aoOn ? "true" : "false");
+        aoB.classList.toggle("ao-on", aoOn);
+        if (aoB.tabIndex !== (aoOn ? 0 : -1)) aoB.tabIndex = aoOn ? 0 : -1;
+      }
+      aoSetAttr(aoN.exp, "aria-pressed", aoM.expanded ? "true" : "false");
+      if (aoN.exp.disabled !== aoM.confirm) aoN.exp.disabled = aoM.confirm;          // D-6: no Expand change while a confirmation is open
+      aoSetAttr(aoN.wl, "aria-expanded", aoM.wlOpen ? "true" : "false");
+      aoSetText(aoN.ohlc, aoM.legend);
+      aoSetText(aoN.cov, aoM.coverage);
+      aoN.legend.classList.toggle("ao-off", !aoM.legend);
+      const aoOver = aoM.state.kind !== "OK" && aoM.state.kind !== "LEGACY";
+      aoN.state.classList.toggle("ao-off", !aoOver);
+      if (aoN.state.dataset.aoChartState !== aoM.state.kind) aoN.state.dataset.aoChartState = aoM.state.kind;
+      aoSetText(aoN.stH, aoOver ? aoM.state.title : "");
+      aoSetText(aoN.stP, aoOver ? aoM.state.text : "");
+      aoSetText(aoN.act, aoOver && aoM.state.act ? aoM.state.actText : "");
+      if ((aoN.act.dataset.aoAct || "") !== (aoOver && aoM.state.act ? aoM.state.act : "")) aoN.act.dataset.aoAct = aoOver && aoM.state.act ? aoM.state.act : "";
+      aoN.act.classList.toggle("ao-off", !(aoOver && aoM.state.act));
+      if (document.body.classList.contains("ao-expanded") !== aoM.expanded) document.body.classList.toggle("ao-expanded", aoM.expanded);
+      if (document.body.classList.contains("ao-wl-open") !== aoM.wlOpen) document.body.classList.toggle("ao-wl-open", aoM.wlOpen);
+      return aoM;
+    } catch (aoE) { return null; }
+  }
+  // harness and tests: a display-only fixture for the EMPTY overlay and the STALE badge (null: the live state), and what the chart's window holds
+  function aoChartForce(aoKind) { const aoC = aoChartStore(); aoC.forced = aoKind === "EMPTY" || aoKind === "STALE" ? aoKind : null; aoChartRender(); return aoC.forced; }
+  function aoChartDebug() {
+    const aoC = aoChartStore(), aoTv = aoTvState() || {}, aoSym = aoTv.active || null;
+    const aoRow = (aoK) => [Number(aoK.time), Number(aoK.open), Number(aoK.high), Number(aoK.low), Number(aoK.close), Number(aoK.volume) || 0];
+    const aoMin = aoSym && aoC.cache[aoSym] ? aoMergeMinutes(aoC.cache[aoSym].bars, aoC.stream) : [];
+    const aoWin = aoC.win || {};
+    return { tf: aoC.tf, sym: aoSym, mode: aoTv.mode || "", now: Date.now(), cached: !!(aoSym && aoC.cache[aoSym]), minutes: aoMin.map(aoRow), bars: (aoWin.bars || []).map(aoRow),
+             days: aoWin.days || [], partial: !!aoWin.partial, coverage: aoCoverageText(aoC.win, Date.now()), expanded: aoC.expanded === true };
+  }
+  // Task AO P1: end of the chart timeframes
+
+  // Task AO P2 (portfolio overview; TASK_AO_P2_SCOPE_AND_DESIGN_2026-11-22 sections 1 to 7, owner decisions OD-P2-1 to OD-P2-6 and OD-P2-8, option a each):
+  // one AO section, #ao-pf "Portfolio overview", directly before main's #pui-positions on POSITIONS. Display only: it is built from what this page already
+  // holds (the executor's positions, the Paper Bot status, the account's positions and the unified payload that main's own POSITIONS cycle reads), with
+  // createElement and textContent only (no markup string). No request, no timer, no listener, no write to the shell's state, no P/L total and no sum of any
+  // kind: every value shown is the server's own string, and a missing value reads "not reported", never 0.00. The four ownership groups are never merged,
+  // PAPER and REAL equity are two separate cells, a SYNTHETIC source is never called REAL, and a source without data reads "unknown, not zero". aoTick calls
+  // aoPfTick every 2 s; it acts only on POSITIONS and rebuilds only when one of its inputs is a different object or value than at the last build (OD-P2-6 a)
+  const AO_PF_TEXT = { head: "Portfolio overview", note: "Read only. Every value is the server's. Nothing here places, changes or cancels an order. Times UTC.",
+                       foot: "No P/L totals. Bot P/L shows a number only when verified; otherwise 'P/L unverified' or 'P/L unknown'. Broker- and gateway-reported values are shown per row with their source and time, and are never added together.",
+                       r3: "No recovery acknowledgement exists for these positions yet; this version does not record one.",
+                       manual: "Paper orders placed by hand in this app are not told apart by the server, so they appear in this group.",
+                       unknown: "unknown, not zero", none: "not reported", failed: "Portfolio overview could not be displayed" };
+  // the four ownership groups, always in this order and never merged (OD-P2-1 a); an ownership value outside them gets its own group
+  const AO_PF_GROUPS = [["BOT_MANAGED", "Bot-managed"], ["EXTERNAL", "Not opened by the bot"], ["NEEDS_REVIEW", "Needs a look"], ["USER_MANAGED", "User managed"]];
+  const AO_PF_PAPER_KIND = { BOT: "BOT_MANAGED", BOT_ENTRY: "BOT_MANAGED", EXTERNAL: "EXTERNAL", NEEDS_REVIEW: "NEEDS_REVIEW" };   // the account's management value -> its group
+  const AO_PF_COLS = { bot: ["Symbol", "Qty", "Side", "Avg entry", "Current", "Market value", "Bot-record P/L", "Broker-reported unrealized P/L", "Status"],
+                       paper: ["Symbol", "Qty", "Side", "Avg entry", "Current", "Market value", "Broker-reported unrealized P/L", "Status"],
+                       real: ["Symbol", "Qty", "Avg cost", "Current", "Market value", "Gateway-reported unrealized P/L", "Sector"] };
+  // AO's own store for this section: the section node, the last inputs, the folds' open state, when this page first saw the executor's current positions read
+  function aoPfStore() {
+    const aoS = aoStore();
+    if (!aoS.pf) aoS.pf = { forced: null, last: null, el: null, open: {}, folds: {}, posSeen: null, posSeenAt: null, builds: 0 };
+    return aoS.pf;
+  }
+  // a table lookup by the server's value, own keys only (a value such as "constructor" is not a key of the table)
+  function aoPfPick(aoMap, aoK) { return aoK != null && Object.prototype.hasOwnProperty.call(aoMap, aoK) ? aoMap[aoK] : undefined; }
+  // the server's value as text: null or empty is "not reported", never 0.00; nothing is reformatted or computed
+  function aoPfVal(aoX) { return aoX == null || aoX === "" ? AO_PF_TEXT.none : String(aoX); }
+  function aoPfAt(aoIso) { return aoIso ? `${day(aoIso)} ${hms(aoIso)} UTC` : "time not reported"; }
+  function aoPfHm(aoMs) { const aoD = new Date(Number(aoMs)); return aoMs == null || isNaN(aoD.getTime()) ? "time not known" : `${aoD.toISOString().slice(11, 16)} UTC`; }
+  // the user-managed source's account type in words: REAL, or SYNTHETIC (never called REAL), or unknown
+  function aoPfKindWord(aoRs) {
+    if (!aoRs) return "account type unknown";
+    if (aoRs.account_type === "REAL") return "REAL";
+    if (aoRs.account_type === "SYNTHETIC") return "SYNTHETIC (not a real account)";
+    return `${aoPfVal(aoRs.account_type)} (account type not recognised)`;
+  }
+  // a payload this page does not hold: read failed, reading, or not read yet; each is unknown, not zero
+  function aoPfNoData(aoErr, aoBusy, aoSince) {
+    if (aoErr && aoBusy) return { kind: "LOADING", tone: "warn", text: `Reading again… (started ${aoPfHm(aoSince)}); the last read failed (${String(aoErr)}): ${AO_PF_TEXT.unknown}.` };
+    if (aoErr) return { kind: "ERROR", tone: "err", text: `Read failed (${String(aoErr)}): ${AO_PF_TEXT.unknown}.` };
+    if (aoBusy) return { kind: "LOADING", tone: "", text: `Reading… (started ${aoPfHm(aoSince)}): ${AO_PF_TEXT.unknown}.` };
+    return { kind: "LOADING", tone: "", text: `Not read yet on this page: ${AO_PF_TEXT.unknown}.` };
+  }
+  // B. the sources strip: the Alpaca PAPER account, the user-managed account, the bot records, the unified view; each names its state and time
+  function aoPfPaperSource(aoV, aoErr) {
+    const aoTitle = aoV && aoV.account_label ? String(aoV.account_label) : "Alpaca PAPER account";
+    if (!aoV) { const aoN = aoPfNoData(aoErr, false, null); return { key: "paper", title: aoTitle, state: aoN.kind, tone: aoN.tone, lines: [aoN.text] }; }
+    const aoFr = aoV.freshness || {};
+    const aoLines = [`${aoPfVal(aoV.state)}${aoFr.label ? ` · ${aoFr.label}` : ""}`, aoV.refreshed_at ? `read at ${aoPfAt(aoV.refreshed_at)}` : "no read time reported"];
+    if (aoV.message) aoLines.push(String(aoV.message));
+    if (aoV.state !== "LOADED") { aoLines.push(`Positions ${AO_PF_TEXT.unknown}.`); return { key: "paper", title: aoTitle, state: "UNAVAILABLE", tone: "err", lines: aoLines }; }
+    const aoStale = !!aoFr.status && aoFr.status !== "FRESH";
+    return { key: "paper", title: aoTitle, state: aoStale ? "STALE" : "OK", tone: aoStale ? "warn" : "", lines: aoLines };
+  }
+  function aoPfRealSource(aoU, aoErr, aoBusy, aoSince) {
+    const aoRs = realSource(aoU);
+    if (!aoU) { const aoN = aoPfNoData(aoErr, aoBusy, aoSince); return { key: "real", title: "User-managed account (read only)", state: aoN.kind, tone: aoN.tone, lines: [aoN.text, "Read only · not an execution broker"] }; }
+    if (!aoRs) return { key: "real", title: "User-managed account (read only)", state: "UNAVAILABLE", tone: "err", lines: [`No user-managed source in the payload: ${AO_PF_TEXT.unknown}.`] };
+    const aoKnown = aoRs.state === "LOADED" || aoRs.state === "STALE";
+    const aoLines = [`${aoPfKindWord(aoRs)} · ${aoPfPick(RH_STATE, aoRs.state) || aoPfVal(aoRs.state)}`, aoRs.refreshed_at ? `read at ${aoPfAt(aoRs.refreshed_at)}` : "no read time reported"];
+    if (aoRs.message) aoLines.push(String(aoRs.message));
+    aoLines.push("Read only · not an execution broker");
+    if (!aoKnown) aoLines.push(`Holdings ${AO_PF_TEXT.unknown}.`);
+    const aoTone = aoRs.state === "STALE" ? "warn" : aoRs.state === "ERROR" || aoRs.state === "AUTH_REQUIRED" ? "err" : "";
+    return { key: "real", title: aoRs.label ? String(aoRs.label) : "User-managed account (read only)", state: aoKnown ? (aoRs.state === "STALE" ? "STALE" : "OK") : "UNAVAILABLE", tone: aoTone, lines: aoLines };
+  }
+  function aoPfBotSource(aoPos, aoErr, aoSeenAt, aoExec) {
+    const aoTitle = "Bot records (executor)", aoPb = aoExec ? "Paper Bot status: in this page's memory" : "Paper Bot status: not read yet on this page";
+    if (!aoPos) { const aoN = aoPfNoData(aoErr, false, null); return { key: "bot", title: aoTitle, state: aoN.kind, tone: aoN.tone, lines: [aoN.text, aoPb] }; }
+    const aoAll = Array.isArray(aoPos.positions) ? aoPos.positions.filter(Boolean) : [];
+    const aoCount = `${aoAll.filter((aoP) => aoP.state !== "CLOSED").length} open · ${aoAll.filter((aoP) => aoP.state === "CLOSED").length} closed`;
+    if (aoErr) return { key: "bot", title: aoTitle, state: "STALE", tone: "warn", lines: [`Last read failed: ${String(aoErr)} Showing an earlier read, first shown at ${aoPfHm(aoSeenAt)}.`, aoCount, aoPb] };
+    return { key: "bot", title: aoTitle, state: "OK", tone: "", lines: [`Read OK · first shown at ${aoPfHm(aoSeenAt)}`, aoCount, aoPb] };
+  }
+  function aoPfUnifiedSource(aoU, aoErr, aoBusy, aoSince) {
+    if (!aoU) { const aoN = aoPfNoData(aoErr, aoBusy, aoSince); return { key: "unified", title: "Unified exposure", state: aoN.kind, tone: aoN.tone, lines: [aoN.text] }; }
+    const aoSt = aoPfPick(UNI_STATE, aoU.state) || [aoPfVal(aoU.state), "bad"];
+    const aoLines = [`${aoSt[0]} · requested at ${aoPfHm(aoSince)} by this page`].concat((Array.isArray(aoU.disclosure) ? aoU.disclosure : []).map((aoD) => String(aoD)));
+    return { key: "unified", title: "Unified exposure", state: aoPfVal(aoU.state), tone: aoSt[1] === "warn" ? "warn" : aoSt[1] === "ok" ? "" : "err", lines: aoLines };
+  }
+  // C. the money summary: the server's own values, PAPER and REAL equity in two cells, never one total
+  function aoPfMoney(aoU, aoErr, aoBusy, aoSince) {
+    if (!aoU) return { status: aoPfNoData(aoErr, aoBusy, aoSince), cells: [], note: "" };
+    const aoEx = aoU.exposure || {}, aoEq = aoU.equity || {}, aoRs = realSource(aoU);
+    const aoPaper = (Array.isArray(aoU.sources) ? aoU.sources : []).find((aoS) => aoS && aoS.account_type === "PAPER") || null;
+    const aoKnown = Array.isArray(aoEx.known_sources) ? aoEx.known_sources : [];
+    const aoPe = aoEq.paper || {}, aoRe = aoEq.real_external || null, aoWord = aoPfKindWord(aoRs);
+    const aoMeasure = aoRs && aoRs.account_type === "REAL" ? aoPfVal(aoEx.measure) : "GROSS (absolute position values of the known accounts)";
+    const aoCells = [
+      { key: "equity-paper", k: "Equity · PAPER", v: `${aoPfVal(aoPe.equity)}${aoPe.as_of ? ` · as of ${aoPfAt(aoPe.as_of)}` : ""}` },
+      { key: "equity-real", k: `Equity · ${aoWord}`, v: aoRe ? `${aoPfVal(aoRe.equity)}${aoRe.as_of ? ` · as of ${aoPfAt(aoRe.as_of)}` : ""}`
+        : `unknown (${aoRs ? `${aoPfVal(aoRs.label)}: ${aoPfPick(RH_STATE, aoRs.state) || aoPfVal(aoRs.state)}` : "not in the payload"})` },
+      { key: "invested", k: "Known invested value", v: `${aoPfVal(aoEx.total_market_value)} · ${aoMeasure}${aoEx.basis === "KNOWN_SOURCES_ONLY" ? " (known sources only)" : ""}` }];
+    const aoBy = aoEx.by_ownership || {};
+    for (const [aoK, aoT] of AO_PF_GROUPS) {
+      const aoFrom = aoK === "USER_MANAGED" ? aoRs : aoPaper, aoHas = aoPfPick(aoBy, aoK);
+      aoCells.push({ key: `own-${aoK}`, k: `By ownership · ${aoT}`, v: aoHas != null ? String(aoHas) : aoFrom && aoKnown.includes(aoFrom.source) ? "none" : AO_PF_TEXT.unknown });
+    }
+    for (const aoK of Object.keys(aoBy)) if (!AO_PF_GROUPS.some((aoG) => aoG[0] === aoK)) aoCells.push({ key: `own-${aoK}`, k: `By ownership · unrecognised (${aoK})`, v: aoPfVal(aoBy[aoK]) });
+    const aoTypes = aoEx.by_account_type || {}, aoTk = Object.keys(aoTypes);
+    if (!aoTk.length) aoCells.push({ key: "type", k: "By account type", v: aoEx.basis === "KNOWN_SOURCES_ONLY" ? `none in the known sources; the others are ${AO_PF_TEXT.unknown}` : "none" });
+    for (const aoK of aoTk) aoCells.push({ key: `type-${aoK}`, k: `By account type · ${aoK}`, v: aoPfVal(aoTypes[aoK]) });
+    aoCells.push({ key: "largest", k: "Largest", v: aoEx.largest ? `${aoPfVal(aoEx.largest.symbol)} · ${aoEx.largest.weight_pct == null || aoEx.largest.weight_pct === "" ? AO_PF_TEXT.none : `${aoEx.largest.weight_pct}%`}` : "none" });
+    aoCells.push({ key: "top5", k: "Top 5", v: aoEx.top5_pct == null || aoEx.top5_pct === "" ? AO_PF_TEXT.none : `${aoEx.top5_pct}%` });
+    aoCells.push({ key: "unvalued", k: "Unvalued rows", v: `${Array.isArray(aoEx.unvalued) ? aoEx.unvalued.length : 0} (no usable price; left out of the values)` });
+    return { status: null, cells: aoCells, note: aoEq.note ? String(aoEq.note) : "" };
+  }
+  // the executor's own records by symbol: the Paper Bot cards and the open positions of the positions read (memory only)
+  function aoPfBotRecords(aoExec, aoPosData) {
+    const aoOut = new Map();
+    for (const aoC of (aoExec && Array.isArray(aoExec.cards) ? aoExec.cards : [])) if (aoC && aoC.symbol) aoOut.set(String(aoC.symbol).toUpperCase(), { card: aoC, pos: null });
+    for (const aoP of (aoPosData && Array.isArray(aoPosData.positions) ? aoPosData.positions : [])) {
+      if (!aoP || !aoP.symbol || aoP.state === "CLOSED") continue;
+      const aoK = String(aoP.symbol).toUpperCase(), aoR = aoOut.get(aoK) || { card: null, pos: null };
+      if (!aoR.pos) aoR.pos = aoP;
+      aoOut.set(aoK, aoR);
+    }
+    return aoOut;
+  }
+  // a bot row's own P/L label, by the executor's pnl_status (positionModel: VERIFIED shows pnl_display, else P/L unverified, P/L unknown, or unknown when unpriced)
+  function aoPfBotPnl(aoRec, aoLimits) {
+    if (!aoRec) return "no open bot record";
+    const aoPm = positionModel(aoRec.card, aoRec.pos, aoLimits);
+    return aoPm.open ? String(aoPm.pnl) : "no open bot record";
+  }
+  // D. the ownership groups, each its own table, never merged: the account's positions by their management, the executor's records that have no account row,
+  // and the user-managed account's rows from the unified payload
+  function aoPfGroups(aoI) {
+    const aoV = aoI.acctPos, aoU = aoI.unified, aoRs = realSource(aoU), aoRecs = aoPfBotRecords(aoI.exec, aoI.posData);
+    const aoName = aoV && aoV.account_label ? String(aoV.account_label) : "Alpaca PAPER account";
+    const aoLoaded = !!aoV && aoV.state === "LOADED" && Array.isArray(aoV.positions), aoFr = (aoV && aoV.freshness) || {};
+    const aoPaperStatus = !aoV ? aoPfNoData(aoI.acctPosError, false, null)
+      : !aoLoaded ? { kind: "UNAVAILABLE", tone: "err", text: `${aoPfVal(aoV.message || aoV.state)} Positions ${AO_PF_TEXT.unknown}.` }
+      : aoFr.status && aoFr.status !== "FRESH" ? { kind: "STALE", tone: "warn", text: `Stale: ${aoPfVal(aoV.message)}` } : null;
+    const aoKnownReal = !!aoRs && (aoRs.state === "LOADED" || aoRs.state === "STALE");
+    const aoRealStatus = !aoU ? aoPfNoData(aoI.unifiedError, aoI.unifiedBusy, aoI.unifiedReadAt)
+      : !aoRs ? { kind: "UNAVAILABLE", tone: "err", text: `No user-managed source in the payload: ${AO_PF_TEXT.unknown}.` }
+      : !aoKnownReal ? { kind: "UNAVAILABLE", tone: aoRs.state === "ERROR" || aoRs.state === "AUTH_REQUIRED" ? "err" : "", text: `${aoPfPick(RH_STATE, aoRs.state) || aoPfVal(aoRs.state)}. ${aoRs.message ? `${aoRs.message} ` : ""}Holdings ${AO_PF_TEXT.unknown}.` }
+      : aoRs.state === "STALE" ? { kind: "STALE", tone: "warn", text: `Stale: ${aoPfVal(aoRs.message)} · values from ${aoPfAt(aoRs.refreshed_at)}` } : null;
+    const aoWord = aoPfKindWord(aoRs), aoAt = aoV && aoV.refreshed_at ? `${hms(aoV.refreshed_at)} UTC` : "time not reported";
+    const aoFoot = `${aoRs && aoRs.account_type === "REAL" ? "Real money, read only" : aoRs && aoRs.account_type === "SYNTHETIC" ? "Synthetic data, not a real account" : "Read only"}: the bot never trades, exits or resizes these holdings. This account is not an execution broker.`;
+    const aoOut = [], aoBy = {};
+    const aoGroup = (aoKey, aoTitle, aoKind, aoStatus, aoEmpty) => { if (!aoBy[aoKey]) { aoBy[aoKey] = { key: aoKey, title: aoTitle, kind: aoKind, cols: AO_PF_COLS[aoKind], rows: [], notes: [], status: aoStatus, empty: aoEmpty }; aoOut.push(aoBy[aoKey]); } return aoBy[aoKey]; };
+    for (const [aoK, aoT] of AO_PF_GROUPS) {
+      if (aoK === "USER_MANAGED") aoGroup(aoK, `${aoT} · ${aoWord} · read only`, "real", aoRealStatus, `None in ${aoRs ? aoPfVal(aoRs.label) : "this account"}.`);
+      else aoGroup(aoK, `${aoT} · ${aoName}`, aoK === "BOT_MANAGED" ? "bot" : "paper", aoPaperStatus, `None in the ${aoName}.`);
+    }
+    const aoBotRows = new Set(), aoAcctSyms = new Set();
+    for (const aoP of (aoLoaded ? aoV.positions : [])) {
+      if (!aoP) continue;
+      const aoSym = String(aoP.symbol == null ? "" : aoP.symbol), aoUp = aoSym.toUpperCase();
+      const aoK = aoPfPick(AO_PF_PAPER_KIND, aoP.management) || `PAPER:${aoPfVal(aoP.management)}`;
+      const aoG = aoBy[aoK] || aoGroup(aoK, `Unrecognised ownership (${aoPfVal(aoP.management)}) · ${aoName}`, "paper", aoPaperStatus, "");
+      const aoCells = [aoPfVal(aoP.symbol), aoPfVal(aoP.qty), aoPfVal(aoP.side), aoPfVal(aoP.avg_entry_price), aoPfVal(aoP.current_price), aoPfVal(aoP.market_value)];
+      const aoBroker = `${aoPfVal(aoP.unrealized_pl)} (${aoName}, ${aoAt})`;
+      aoAcctSyms.add(aoUp);
+      if (aoK === "BOT_MANAGED") { aoBotRows.add(aoUp); aoG.rows.push({ symbol: aoSym, account: "PAPER", cells: aoCells.concat([aoPfBotPnl(aoRecs.get(aoUp), aoI.limits), aoBroker, aoPfVal(aoP.management_label)]) }); }
+      else aoG.rows.push({ symbol: aoSym, account: "PAPER", cells: aoCells.concat([aoBroker, aoPfVal(aoP.management_label)]) });
+      if (aoP.management_text && !aoG.notes.includes(String(aoP.management_text))) aoG.notes.push(String(aoP.management_text));
+    }
+    for (const [aoUp, aoR] of aoRecs) {                                          // the executor's open records with no bot row in the account snapshot
+      const aoPm = positionModel(aoR.card, aoR.pos, aoI.limits);
+      if (!aoPm.open || aoBotRows.has(aoUp)) continue;
+      const aoMiss = aoAcctSyms.has(aoUp) ? "the account snapshot lists this symbol in another group" : aoLoaded ? "not in the account snapshot" : "account quantity unknown (account not loaded)";
+      aoBy.BOT_MANAGED.rows.push({ symbol: aoUp, account: "PAPER", record: true, cells: [aoUp, aoMiss, AO_PF_TEXT.none, aoPfVal(aoPm.entry === "—" ? null : aoPm.entry), aoPfVal(aoPm.current === "—" ? null : aoPm.current),
+                                                                                AO_PF_TEXT.none, String(aoPm.pnl), AO_PF_TEXT.none, `Bot record only · ${aoPfVal(aoPm.status)} · ${aoPfVal(aoPm.shares)} shares (bot record)`] });
+    }
+    const aoClosed = (aoI.posData && Array.isArray(aoI.posData.positions) ? aoI.posData.positions : []).filter((aoP) => aoP && aoP.state === "CLOSED");
+    aoBy.BOT_MANAGED.notes.push(!aoI.posData ? `Closed paper trades (bot records): ${aoPfNoData(aoI.posError, false, null).text}`
+      : `Closed paper trades (bot records): ${aoClosed.filter((aoP) => aoP.pnl_status === "VERIFIED").length} verified · ${aoClosed.filter((aoP) => aoP.pnl_status === "UNVERIFIED").length} unverified · ${aoClosed.filter((aoP) => aoP.pnl_status !== "VERIFIED" && aoP.pnl_status !== "UNVERIFIED").length} unknown P/L. No total is shown.`);
+    aoBy.EXTERNAL.notes.push(AO_PF_TEXT.manual, AO_PF_TEXT.r3);
+    for (const aoR of (aoU && Array.isArray(aoU.rows) ? aoU.rows : [])) {
+      if (!aoR || aoR.account_type === "PAPER") continue;
+      const aoG = aoR.ownership === "USER_MANAGED" ? aoBy.USER_MANAGED : aoGroup(`OTHER:${aoPfVal(aoR.ownership)}`, `Unrecognised ownership (${aoPfVal(aoR.ownership)}) · ${aoWord} · read only`, "real", aoRealStatus, "");
+      const aoSrc = `${aoPfVal(aoR.account_label || (aoRs && aoRs.label))}, ${aoR.refreshed_at ? `${hms(aoR.refreshed_at)} UTC` : "time not reported"}`;
+      aoG.rows.push({ symbol: String(aoR.symbol == null ? "" : aoR.symbol), account: aoPfVal(aoR.account_type),
+                      cells: [aoPfVal(aoR.symbol), aoPfVal(aoR.quantity), aoPfVal(aoR.average_entry_price), aoPfVal(aoR.current_price), aoPfVal(aoR.market_value), `${aoPfVal(aoR.unrealized_pl)} (${aoSrc})`, aoPfVal(aoR.sector)] });
+    }
+    for (const aoG of aoOut) if (aoG.kind === "real") aoG.notes.push(aoFoot);
+    return aoOut;
+  }
+  // E. exposure: the server's by-symbol table (its own weight_pct), the sectors and the unclassified value, and its warnings verbatim
+  function aoPfExposure(aoU, aoErr, aoBusy, aoSince) {
+    if (!aoU) return { status: aoPfNoData(aoErr, aoBusy, aoSince), symbols: [], sectors: [], unclassified: "", warnings: [] };
+    const aoEx = aoU.exposure || {}, aoPct = (aoX) => (aoX == null || aoX === "" ? AO_PF_TEXT.none : `${aoX}%`);
+    const aoSymbols = (Array.isArray(aoEx.by_symbol) ? aoEx.by_symbol : []).filter(Boolean).map((aoS) => ({ symbol: String(aoS.symbol == null ? "" : aoS.symbol), duplicate: !!aoS.duplicate,
+      cells: [aoPfVal(aoS.symbol), aoPfVal(aoS.gross_quantity), `${aoPfVal(aoS.gross_market_value)}${aoS.fully_valued === false ? " (part unvalued)" : ""}`, aoPct(aoS.weight_pct),
+              `${(Array.isArray(aoS.accounts) ? aoS.accounts : []).filter(Boolean).map((aoA) => `${aoPfVal(aoA.account_type)} ${aoPfVal(aoA.quantity)} (${aoPfPick(OWN_TXT, aoA.ownership) || aoPfVal(aoA.ownership)})`).join("; ")}${aoS.duplicate ? " · held in more than one account" : ""}`] }));
+    const aoSectors = (Array.isArray(aoEx.by_sector) ? aoEx.by_sector : []).filter(Boolean).map((aoS) => ({ symbol: String(aoS.sector == null ? "" : aoS.sector), cells: [aoPfVal(aoS.sector), aoPfVal(aoS.market_value), aoPct(aoS.weight_pct)] }));
+    const aoWarn = (Array.isArray(aoU.warnings) ? aoU.warnings : []).filter(Boolean).map((aoW) => ({ level: aoPfVal(aoW.level), code: aoPfVal(aoW.code), text: aoPfVal(aoW.text) }));
+    return { status: null, symbols: aoSymbols, sectors: aoSectors, unclassified: aoPfVal(aoEx.unclassified_market_value), warnings: aoWarn };
+  }
+  // the whole section's model from its inputs (pure: memory in, plain objects out)
+  function aoPfModel(aoIn) {
+    const aoI = Object.assign({ posData: null, posError: null, acctPos: null, acctPosError: null, unified: null, unifiedError: null, unifiedBusy: false, unifiedReadAt: null,
+                                exec: null, limits: null, posSeenAt: null }, aoIn || {});
+    return { head: AO_PF_TEXT.head, note: AO_PF_TEXT.note,
+             sources: [aoPfPaperSource(aoI.acctPos, aoI.acctPosError), aoPfRealSource(aoI.unified, aoI.unifiedError, aoI.unifiedBusy, aoI.unifiedReadAt),
+                       aoPfBotSource(aoI.posData, aoI.posError, aoI.posSeenAt, aoI.exec), aoPfUnifiedSource(aoI.unified, aoI.unifiedError, aoI.unifiedBusy, aoI.unifiedReadAt)],
+             money: aoPfMoney(aoI.unified, aoI.unifiedError, aoI.unifiedBusy, aoI.unifiedReadAt), groups: aoPfGroups(aoI),
+             exposure: aoPfExposure(aoI.unified, aoI.unifiedError, aoI.unifiedBusy, aoI.unifiedReadAt), foot: AO_PF_TEXT.foot };
+  }
+  // the builder: createElement and textContent only; server strings reach the page as text, and as dataset values on AO's own nodes for the tests
+  function aoPfMk(aoDoc, aoTag, aoCls, aoText) { const aoN = aoDoc.createElement(aoTag); if (aoCls) aoN.className = aoCls; if (aoText != null) aoN.textContent = String(aoText); return aoN; }
+  function aoPfState(aoDoc, aoSt) {
+    const aoN = aoPfMk(aoDoc, "div", `ao-pf-line ${aoSt.tone === "err" ? "pui-bad" : aoSt.tone === "warn" ? "pui-warn" : "pui-sub"}`, aoSt.text);
+    aoN.dataset.aoPfState = aoSt.kind;
+    return aoN;
+  }
+  function aoPfTable(aoDoc, aoCols, aoRows) {
+    const aoT = aoPfMk(aoDoc, "table", "pui-table pui-acct-table ao-pf-table"), aoHead = aoPfMk(aoDoc, "thead"), aoHr = aoPfMk(aoDoc, "tr"), aoBody = aoPfMk(aoDoc, "tbody");
+    for (const aoC of aoCols) aoHr.appendChild(aoPfMk(aoDoc, "th", "", aoC));
+    aoHead.appendChild(aoHr);
+    aoT.appendChild(aoHead);
+    for (const aoR of aoRows) {
+      const aoTr = aoPfMk(aoDoc, "tr");
+      aoTr.dataset.aoPfRow = aoR.symbol;
+      if (aoR.account) aoTr.dataset.aoPfAcct = aoR.account;
+      if (aoR.duplicate) aoTr.dataset.aoPfDup = "1";
+      if (aoR.record) aoTr.dataset.aoPfRecord = "1";
+      for (const aoCell of aoR.cells) aoTr.appendChild(aoPfMk(aoDoc, "td", "", aoCell));
+      aoBody.appendChild(aoTr);
+    }
+    aoT.appendChild(aoBody);
+    return aoT;
+  }
+  function aoPfFold(aoDoc, aoKey, aoTitle, aoOpen, aoFolds) {
+    const aoD = aoPfMk(aoDoc, "details", "ao-pf-fold");
+    aoD.dataset.aoPfFold = aoKey;
+    if (aoOpen && aoOpen[aoKey] === true) aoD.open = true;                       // the user's open fold stays open across a rebuild
+    aoD.appendChild(aoPfMk(aoDoc, "summary", "ao-pf-sum", aoTitle));
+    if (aoFolds) aoFolds[aoKey] = aoD;
+    return aoD;
+  }
+  function aoPfBuild(aoDoc, aoM, aoHost, aoOpen, aoFolds) {
+    aoHost.appendChild(aoPfMk(aoDoc, "h2", "ao-pf-head", aoM.head));
+    aoHost.appendChild(aoPfMk(aoDoc, "div", "pui-sub ao-pf-note", aoM.note));
+    const aoSrcs = aoPfMk(aoDoc, "div", "ao-pf-srcs");                           // B. the sources strip
+    for (const aoS of aoM.sources) {
+      const aoCard = aoPfMk(aoDoc, "div", `ao-pf-src${aoS.tone ? ` ao-pf-tone-${aoS.tone}` : ""}`);
+      aoCard.dataset.aoPfSrc = aoS.key;
+      aoCard.dataset.aoPfState = aoS.state;
+      aoCard.appendChild(aoPfMk(aoDoc, "b", "ao-pf-src-t", aoS.title));
+      for (const aoL of aoS.lines) aoCard.appendChild(aoPfMk(aoDoc, "div", "ao-pf-line", aoL));
+      aoSrcs.appendChild(aoCard);
+    }
+    aoHost.appendChild(aoSrcs);
+    aoHost.appendChild(aoPfMk(aoDoc, "h3", "ao-pf-h", "Money summary"));       // C. the money summary
+    if (aoM.money.status) aoHost.appendChild(aoPfState(aoDoc, aoM.money.status));
+    else {
+      const aoKv = aoPfMk(aoDoc, "div", "pui-kv ao-pf-kv");
+      for (const aoCell of aoM.money.cells) {
+        aoKv.appendChild(aoPfMk(aoDoc, "span", "ao-pf-k", aoCell.k));
+        const aoB = aoPfMk(aoDoc, "b", "ao-pf-v", aoCell.v);
+        aoB.dataset.aoPfKv = aoCell.key;
+        aoKv.appendChild(aoB);
+      }
+      aoHost.appendChild(aoKv);
+    }
+    if (aoM.money.note) aoHost.appendChild(aoPfMk(aoDoc, "div", "pui-sub ao-pf-line", aoM.money.note));
+    for (const aoG of aoM.groups) {                                              // D. the ownership groups, one table each
+      const aoBox = aoPfMk(aoDoc, "div", "ao-pf-group");
+      aoBox.dataset.aoPfGroup = aoG.key;
+      aoBox.appendChild(aoPfMk(aoDoc, "h3", "ao-pf-h", aoG.title));
+      if (aoG.status) aoBox.appendChild(aoPfState(aoDoc, aoG.status));
+      if (aoG.rows.length) aoBox.appendChild(aoPfTable(aoDoc, aoG.cols, aoG.rows));
+      else if (!aoG.status || aoG.status.kind === "STALE") aoBox.appendChild(aoPfMk(aoDoc, "div", "pui-empty ao-pf-empty", aoG.empty));
+      for (const aoL of aoG.notes) aoBox.appendChild(aoPfMk(aoDoc, "div", "pui-sub ao-pf-line", aoL));
+      aoHost.appendChild(aoBox);
+    }
+    const aoE = aoM.exposure;                                                    // E. exposure, in folds whose open state survives a rebuild
+    aoHost.appendChild(aoPfMk(aoDoc, "h3", "ao-pf-h", "Exposure"));
+    if (aoE.status) aoHost.appendChild(aoPfState(aoDoc, aoE.status));
+    else {
+      const aoF1 = aoPfFold(aoDoc, "symbol", `By symbol (${aoE.symbols.length})`, aoOpen, aoFolds);
+      aoF1.appendChild(aoE.symbols.length ? aoPfTable(aoDoc, ["Symbol", "Shares (all accounts, gross)", "Value (gross)", "Weight", "Per account"], aoE.symbols)
+        : aoPfMk(aoDoc, "div", "pui-empty ao-pf-empty", "No known position in any account."));
+      aoHost.appendChild(aoF1);
+      const aoF2 = aoPfFold(aoDoc, "sector", `By sector (${aoE.sectors.length})`, aoOpen, aoFolds);
+      if (aoE.sectors.length) aoF2.appendChild(aoPfTable(aoDoc, ["Sector", "Value (gross)", "Weight"], aoE.sectors));
+      aoF2.appendChild(aoPfMk(aoDoc, "div", "pui-sub ao-pf-line", `Unclassified value: ${aoE.unclassified}`));
+      aoHost.appendChild(aoF2);
+      const aoF3 = aoPfFold(aoDoc, "warnings", `Warnings from the server (${aoE.warnings.length})`, aoOpen, aoFolds);
+      if (aoE.warnings.length) {
+        const aoList = aoPfMk(aoDoc, "ul", "ao-pf-warns");
+        for (const aoW of aoE.warnings) { const aoLi = aoPfMk(aoDoc, "li", aoW.level === "warn" ? "pui-warn" : "pui-sub", aoW.text); aoLi.dataset.aoPfCode = aoW.code; aoList.appendChild(aoLi); }
+        aoF3.appendChild(aoList);
+      } else aoF3.appendChild(aoPfMk(aoDoc, "div", "pui-sub ao-pf-line", "No exposure warning."));
+      aoHost.appendChild(aoF3);
+    }
+    aoHost.appendChild(aoPfMk(aoDoc, "div", "pui-sub ao-pf-foot", aoM.foot));    // F. the P/L footnote
+    return aoHost;
+  }
+  // the inputs: the fixture while one is in place (aoPfForce), else what the page holds; read only
+  function aoPfInputs() {
+    const aoF = aoPfStore().forced;
+    if (aoF) return aoF;
+    return { posData: state.posData, posError: state.error, acctPos: state.acctPos, acctPosError: state.acctPosError, unified: state.unified, unifiedError: state.unifiedError,
+             unifiedBusy: !!state.unifiedBusy, unifiedReadAt: state.unifiedReadAt || null, exec: exec(), limits: state.limits };
+  }
+  function aoPfKey(aoIn, aoForced) {
+    return [aoForced, aoIn.posData, aoIn.posError, aoIn.acctPos, aoIn.acctPosError, aoIn.unified, aoIn.unifiedError, aoIn.unifiedBusy, aoIn.unifiedReadAt, aoIn.exec, aoIn.limits];
+  }
+  function aoPfSame(aoA, aoB) { return !!aoA && !!aoB && aoA.length === aoB.length && aoA.every((aoX, aoK) => aoX === aoB[aoK]); }
+  // AO's own section, created once directly before main's POSITIONS host (a sibling: main's 30 s rebuild of that host never touches it)
+  function aoPfEnsure() {
+    const aoPf = aoPfStore();
+    if (aoPf.el && aoPf.el.isConnected !== false) return aoPf.el;
+    const aoPos = $("pui-positions");
+    if (!aoPos) return null;
+    const aoSec = document.createElement("section");
+    aoSec.id = "ao-pf";
+    aoSec.className = "pui-section ao-pf";
+    aoPos.insertAdjacentElement("beforebegin", aoSec);
+    aoPf.el = aoSec;
+    return aoSec;
+  }
+  function aoPfRender(aoIn) {
+    const aoSec = aoPfEnsure();
+    if (!aoSec) return null;
+    const aoPf = aoPfStore();
+    for (const aoK of Object.keys(aoPf.folds)) aoPf.open[aoK] = aoPf.folds[aoK].open === true;   // read the folds before clearing (no listener)
+    const aoM = aoPfModel(Object.assign({ posSeenAt: aoPf.posSeenAt }, aoIn));
+    aoPf.folds = {};
+    aoSec.textContent = "";
+    aoPfBuild(document, aoM, aoSec, aoPf.open, aoPf.folds);
+    aoPf.builds += 1;
+    return aoM;
+  }
+  function aoPfFailed(aoErr) {
+    try {
+      const aoSec = aoPfEnsure();
+      if (!aoSec) return;
+      aoSec.textContent = "";
+      const aoN = document.createElement("div");
+      aoN.className = "pui-bad ao-pf-failed";
+      aoN.dataset.aoPf = "DISPLAY_FAILED";
+      aoN.textContent = `${AO_PF_TEXT.failed} (${String((aoErr && aoErr.message) || aoErr)}).`;
+      aoSec.appendChild(aoN);
+    } catch (aoE) { /* display only: main's POSITIONS and the status bar are unaffected */ }
+  }
+  // aoTick's P2 step: only on POSITIONS; a rebuild only when an input changed; never throws, reads nothing, writes only AO's own store and section
+  function aoPfTick(aoNow) {
+    try {
+      if (state.section !== "positions" || typeof document === "undefined") return false;
+      const aoPf = aoPfStore(), aoIn = aoPfInputs();
+      if (aoIn.posData && aoIn.posData !== aoPf.posSeen) { aoPf.posSeen = aoIn.posData; aoPf.posSeenAt = aoNow == null ? Date.now() : aoNow; }
+      const aoKey = aoPfKey(aoIn, aoPf.forced);
+      if (aoPf.el && aoPf.el.isConnected !== false && aoPfSame(aoKey, aoPf.last)) return false;
+      aoPf.last = aoKey;
+      return !!aoPfRender(aoIn);
+    } catch (aoE) { aoPfFailed(aoE); return false; }
+  }
+  // harness and tests (OD-P2-8 a): an in-memory fixture in place of the page's payloads (null: back to the page's own), rendered at once on POSITIONS; no request
+  function aoPfForce(aoP) {
+    const aoPf = aoPfStore();
+    aoPf.forced = aoP && typeof aoP === "object" ? Object.assign({ posData: null, posError: null, acctPos: null, acctPosError: null, unified: null, unifiedError: null, unifiedBusy: false,
+                                                                    unifiedReadAt: null, exec: null, limits: null }, aoP) : null;
+    aoPf.last = null;
+    aoPfTick();
+    return !!aoPf.forced;
+  }
+  // Task AO P2: end of the portfolio overview
+
   return { NAV, MORE, TAGLINE, DEFAULT, AGENT, SETUP_TO_AGENT, SAFETY_TEXT, CONFIRM, LEGACY,
            // risk controls panel (design 3.4)
            STOP_ROW_TEXT, UNKNOWN_EXPLAIN, MANUAL_NOT_BLOCKED, manualNotBlocked, killOf, KILL_LABEL, UNCERTAIN_TEXT, CHECKING_TEXT, BANNER_TEXT, PARTIAL_TEXT, ACTION_NAMES, f2Post, f2Read, safetyLabel, effectiveSafety, checkingSafety, setHtml, openOrdersLine, riskOutcomeLines,
@@ -2513,5 +4348,21 @@
            explainProblem, cycleItemsHtml, tickerTableHtml, rowDetailHtml, closestHtml, decisionFlowHtml, cycleDetailHtml, decisionHistoryHtml, explainHtml, decisionHistoryShellHtml,
            renderDecision, renderDecisionHistory, renderExplain, loadDecision, loadDecisionHistory, renderDecisionFixture,
            // Stage 6.10D
-           ENGINE_KEYS, ENGINE_NOT_LOADED, engineClock, engineAge, engineModel, engineHtml, renderEngine, loadEngine, loadRobinhood };
+           ENGINE_KEYS, ENGINE_NOT_LOADED, engineClock, engineAge, engineModel, engineHtml, renderEngine, loadEngine, loadRobinhood,
+           // Task AO M2a
+           aoStore, aoHashStep, aoCrossNavStep, aoTitle, aoFoldKey, aoBarInputs, aoFeedModel, aoEngineCue, aoKillParts, aoPbModel, aoBarModel, aoRiskNotLoaded, aoRiskMeta,
+           aoControlWhy, aoPbRowLine, aoStopUndecided, aoSinceText, aoPbReadFailed, aoQuoteLabel, aoTrackPaperBot, aoRiskFullFresh, aoEngineCadence,
+           // Task AO M2b
+           aoNavCurrent, aoKeyAction, aoKeyContext, aoOnKeyDown, aoOnKeyRelease, aoOnPress, aoFocusKey, aoFindKey, aoEscapeTargetIn, aoFocusSave, aoFocusAfter,
+           // Task AO M2c
+           aoKeyTable, aoKeyMatch, aoKeyIgnored, aoKeyIgnoredText, aoHelpSafety, aoHelpFocus, aoHelpModel, aoHelpBuild, aoHelpIsOpen, aoHelpOpen, aoHelpClose, aoHelpHeldEnter, aoOnHelpClick, aoMountHelp,
+           // Task AO P1
+           aoTfList, aoChartStore, aoTimeframeModel, aoEt, aoRth, aoMergeMinutes, aoAggregate15m, aoSelectWindow, aoCoverageText, aoChartStateModel, aoStaleModel, aoLegendText, aoTimeFormat,
+           aoChartView, aoChartModel, aoChartBuild, aoChartExpand, aoChartExpanded, aoTfSelect, aoTfKey, aoTfRead, aoTfWrite, aoChartForce, aoChartDebug,
+           aoChartAfter, aoChartLoadAgain, aoChartCapped, aoChartDefaultLayout, aoOnChartClick,
+           // Task AO P2
+           AO_PF_TEXT, aoPfStore, aoPfVal, aoPfModel, aoPfBuild, aoPfInputs, aoPfTick, aoPfForce,
+           // Task AO M1
+           aoSendStage, aoCardStage, aoEnteringKey, aoSendNote, aoBotOrder, aoOrdersTitle, aoExecutorResult, aoProposalLink, aoRenderProposalLink,
+           aoExitModel, aoExitLines };
 });

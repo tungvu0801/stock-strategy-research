@@ -28,6 +28,7 @@
         "test_j04_freeze.py",
         "test_gate_freeze.py",
         "test_recovery_freeze.py",
+        "test_ao_freeze.py",
         "test_mda_freeze.py",
         "test_mdb_freeze.py",
         "test_i1_freeze.py",
