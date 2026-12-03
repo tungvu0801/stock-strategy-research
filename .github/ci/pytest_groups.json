@@ -66,7 +66,8 @@
         "test_history_store_factors.py",
         "test_history_store_observations.py",
         "test_history_store_bundle.py",
-        "test_history_store_hdr4b_freeze.py"
+        "test_history_store_hdr4b_freeze.py",
+        "test_m4a_freeze.py"
       ]
     },
     "execution": {
@@ -176,7 +177,8 @@
         "test_i1_snapshot_toctou.py",
         "test_i1_synthetic_boundary.py",
         "test_i1_bridge_conformance.py",
-        "test_i1_census.py"
+        "test_i1_census.py",
+        "test_m4a_replay_closed.py"
       ]
     },
     "campaign": {

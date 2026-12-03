@@ -40,21 +40,19 @@ ROUTES = (
     {"id": "E9", "route": "the browser harness flow (browser_tests/run.py)", "entry": "browser_tests/flows.py:3703-3744", "computes_history": True,
      "label": "HARNESS_SYNTHETIC", "closure": "I-1B-2 legacy pins"},
     {"id": "E9b", "route": "the harness world (Stage 3.2 backtests on a seeded synthetic market)", "entry": "browser_tests/world.py:60-131", "computes_history": True,
-     "label": "HARNESS_SYNTHETIC_PENDING_OWNER", "closure": "AA-16 (accepted, D-7a)"},
+     "label": "HARNESS_SYNTHETIC", "closure": "S5 M4a (owner D3, classification only): world.build has one caller, app_server.prepare, which refuses unless the database is new and not REAL_DB (C13)"},
     {"id": "E10", "route": "Stage 4.8-5.2 portfolio research routes", "entry": "api/routes/{portfolio_backtest,portfolio_walkforward,model_campaign,rotation_diagnostics,"
      "signal_research}.py; market_scan/flags.py:110-133", "computes_history": True, "label": "UNGATED_PRODUCT_RESEARCH", "closure": "ID-9 (an open HIGH risk; a record)"},
     {"id": "E11", "route": "POST /api/backtests, POST /api/backtests/preflight", "entry": "api/routes/backtests.py:66-67, :81-82", "computes_history": True,
      "label": "UNGATED_PRODUCT_RESEARCH", "closure": "ID-9"},
-    {"id": "E12", "route": "python -m ppe.replay, python -m demand.replay (CLI only)", "entry": "ppe/replay.py:283-299, demand/replay.py:222-238",
-     "computes_history": True, "label": "UNGATED_REPLAY_PENDING_OWNER",
-     "closure": "an open HIGH risk tracked separately from ID-9 (D-5): a tracking label only, authorizing no ungated replay, no historical evaluation and no "
-                "use of replay outputs for trading decisions"},
+    {"id": "E12", "route": "python -m ppe.replay, python -m demand.replay (CLI only)", "entry": "ppe/replay.py load_stored_series (first statement)",
+     "computes_history": True, "label": "CLOSED_FAIL_CLOSED_M4A", "closure": "S5 M4a (owner D2 option A)"},
 )
 for _r in ROUTES:
     _r["protection"] = PROTECTION_GATED if _r["label"] == "GATED_I1B1" else PROTECTION_NONE
 LABELS = {"E1": "LEGACY_UNGATED_PENDING_I1B2", "E2": "LEGACY_UNGATED_PENDING_I1B2", "E3": "LEGACY_UNGATED_PENDING_I1B2", "E4": "PENDING_ID11",
           "E5": "CENSUS_ONLY_PER_D5", "E6": "GATED_I1B1", "E7": "GATED_I1B1", "E8": "INTEGRITY_ONLY", "E9": "HARNESS_SYNTHETIC",
-          "E9b": "HARNESS_SYNTHETIC_PENDING_OWNER", "E10": "UNGATED_PRODUCT_RESEARCH", "E11": "UNGATED_PRODUCT_RESEARCH", "E12": "UNGATED_REPLAY_PENDING_OWNER"}
+          "E9b": "HARNESS_SYNTHETIC", "E10": "UNGATED_PRODUCT_RESEARCH", "E11": "UNGATED_PRODUCT_RESEARCH", "E12": "CLOSED_FAIL_CLOSED_M4A"}
 CLASSIFICATIONS = {"LIBRARY_PART", "LIBRARY_PART_E10", "STORED_EVIDENCE_READ", "ACQUISITION", "NOT_EVALUATION", "CI_TOOLING", "MANIFEST_BUILD"}
 
 MAINS = {
@@ -186,13 +184,13 @@ BACKTEST_IMPORTERS = {
     "forward/automation.py": "NON_EVALUATION", "fit/readonly.py": "NON_EVALUATION", "fit/evidence.py": "NON_EVALUATION", "fit/scanner.py": "NON_EVALUATION",
     "fit/current.py": "NON_EVALUATION", "paper/portfolio.py": "NON_EVALUATION", "paper/execution.py": "NON_EVALUATION", "paper/alpaca_orders.py": "NON_EVALUATION",
     "api/routes/forward_tests.py": "NON_EVALUATION", "rotation/engine.py": "LIBRARY_PART_E10", "browser_tests/app_server.py": "NON_EVALUATION",
-    "browser_tests/world.py": "HARNESS_SYNTHETIC_PENDING_OWNER", "market_scan/flags.py": "HISTORICAL_COMPUTE_E10", "api/routes/backtests.py": "E11_ROUTE",
+    "browser_tests/world.py": "HARNESS_SYNTHETIC", "market_scan/flags.py": "HISTORICAL_COMPUTE_E10", "api/routes/backtests.py": "E11_ROUTE",
     "rotation_backtest/calendar.py": "HISTORICAL_COMPUTE_E10", "rotation_backtest/simulator.py": "HISTORICAL_COMPUTE_E10", "rotation_backtest/runner.py": "HISTORICAL_COMPUTE_E10",
     "rotation_walkforward/engine.py": "HISTORICAL_COMPUTE_E10", "rotation_walkforward/regimes.py": "HISTORICAL_COMPUTE_E10", "rotation_campaign/engine.py": "HISTORICAL_COMPUTE_E10",
     "rotation_diagnostics/engine.py": "HISTORICAL_COMPUTE_E10", "rotation_diagnostics/attribution.py": "HISTORICAL_COMPUTE_E10", "signal_research/engine.py": "HISTORICAL_COMPUTE_E10",
     "signal_research/regime.py": "HISTORICAL_COMPUTE_E10", "signal_research/variant_engine.py": "HISTORICAL_COMPUTE_E10",
 }
-BACKTEST_CLASSES = {"NON_EVALUATION", "LIBRARY_PART_E10", "HISTORICAL_COMPUTE_E10", "E11_ROUTE", "HARNESS_SYNTHETIC_PENDING_OWNER"}
+BACKTEST_CLASSES = {"NON_EVALUATION", "LIBRARY_PART_E10", "HISTORICAL_COMPUTE_E10", "E11_ROUTE", "HARNESS_SYNTHETIC"}
 E10_PACKAGES = ("rotation_backtest", "rotation_walkforward", "rotation_campaign", "rotation_diagnostics", "signal_research")
 E10_ROUTES = ("api/routes/portfolio_backtest.py", "api/routes/portfolio_walkforward.py", "api/routes/model_campaign.py", "api/routes/rotation_diagnostics.py",
               "api/routes/signal_research.py")
@@ -675,7 +673,7 @@ def test_C10_labels_are_exactly_the_decided_ones_and_detection_is_not_protection
     assert {r["label"] for r in ROUTES} == set(LABELS.values())
     for r in ROUTES:
         assert r["protection"] == (PROTECTION_GATED if r["label"] == "GATED_I1B1" else PROTECTION_NONE), r["id"]
-    assert {r["id"] for r in ROUTES if "PENDING" in r["label"]} == {"E1", "E2", "E3", "E4", "E9b", "E12"}
+    assert {r["id"] for r in ROUTES if "PENDING" in r["label"]} == {"E1", "E2", "E3", "E4"}
     assert SENTENCE in " ".join(__doc__.split())
 
 
@@ -684,3 +682,62 @@ def test_C11_md_eval_and_research_gate_import_no_E10_or_E11_entry():
         if rel.startswith(("md_eval/", "research_gate/")):
             bad = {m for m in mods if any(m == p or m.startswith(p + ".") for p in FORBIDDEN_FOR_GATE) and m != "rotation_backtest.metrics"}
             assert not bad, (rel, sorted(bad))
+
+
+def test_C12_E12_is_closed_fail_closed_at_its_single_loader():
+    # S5 M4a (E12, owner D2 option A, D7): load_stored_series refuses as its first statement after the docstring, unconditionally (not inside any
+    # branch), with the module-local reason; the loader has exactly the two declared production callers and ppe.replay only its declared importer
+    tree = _parsed()["ppe/replay.py"][0]
+    top = {n.name: n for n in tree.body if isinstance(n, (ast.FunctionDef, ast.ClassDef))}
+    body = top["load_stored_series"].body
+    doc = isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant) and isinstance(body[0].value.value, str)
+    first = body[1] if doc else body[0]
+    assert isinstance(first, ast.Raise) and isinstance(first.exc, ast.Call) and isinstance(first.exc.func, ast.Name) and first.exc.func.id == "ReplayClosed", ast.dump(first)
+    msg = first.exc.args[0] if first.exc.args else None
+    assert (isinstance(msg, ast.JoinedStr) and isinstance(msg.values[0], ast.FormattedValue) and isinstance(msg.values[0].value, ast.Name)
+            and msg.values[0].value.id == "UNGATED_REPLAY_CLOSED"), ast.dump(first)
+    consts = {t.id: n.value.value for n in tree.body if isinstance(n, ast.Assign) and isinstance(n.value, ast.Constant) for t in n.targets if isinstance(t, ast.Name)}
+    assert consts.get("UNGATED_REPLAY_CLOSED") == "UNGATED_REPLAY_CLOSED"
+    cls = top["ReplayClosed"]
+    assert [ast.unparse(b) for b in cls.bases] == ["RuntimeError"] and any(isinstance(s, ast.Assign) and ast.unparse(s) == "code = UNGATED_REPLAY_CLOSED" for s in cls.body)
+
+    def loader(rel, call):
+        f = call.func
+        if isinstance(f, ast.Attribute):
+            return "load_stored_series" if f.attr == "load_stored_series" else None
+        if isinstance(f, ast.Name):
+            return "load_stored_series" if "load_stored_series" in _resolved_names(f.id, _aliases(rel)) else None
+        return None
+    found = _calls(loader)
+    want = {("ppe/replay.py", "run", 0, "all_series = load_stored_series(db_path)"), ("demand/replay.py", "run", 0, "series = load_stored_series(db_path)")}
+    assert set(found) == want, _diff(found, want)
+    key = ("ppe.replay", "exact", "ppe/")
+    assert _importers(*key) == IMPORTERS[key] == {"demand/replay.py"}
+    row = {r["id"]: r for r in ROUTES}["E12"]
+    assert row["label"] == LABELS["E12"] == "CLOSED_FAIL_CLOSED_M4A" and row["entry"] == "ppe/replay.py load_stored_series (first statement)"
+
+
+def test_C13_E9b_world_has_one_caller_and_a_scratch_only_database():
+    # S5 M4a (E9b, owner D3: classification only): browser_tests/world.py:4, :71 build the world from an empty scratch database and the fixed-seed
+    # synthetic fw_fixtures.Market; the only caller of world.build is app_server.prepare (:119), which refuses (:100-102) unless the database is
+    # new and not REAL_DB, before the world is built
+    def build_call(rel, call):
+        f = call.func
+        if isinstance(f, ast.Attribute):
+            names = _dotted(f, _aliases(rel))
+        elif isinstance(f, ast.Name):
+            names = set(_aliases(rel).get(f.id, ())) | ({f"browser_tests.world.{f.id}"} if rel == "browser_tests/world.py" else set())
+        else:
+            names = set()
+        return "world.build" if "browser_tests.world.build" in names else None
+    found = _calls(build_call)
+    want = {("browser_tests/app_server.py", "prepare", 0, "wd = W.build(db)")}
+    assert set(found) == want, _diff(found, want)
+    tree = _parsed()["browser_tests/app_server.py"][0]
+    prep = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "prepare")
+    refuse = [i for i, s in enumerate(prep.body) if isinstance(s, ast.If) and "REAL_DB" in ast.unparse(s.test) and "db.exists()" in ast.unparse(s.test)
+              and isinstance(s.body[0], ast.Raise)]
+    build = [i for i, s in enumerate(prep.body) if "W.build(" in ast.unparse(s)]
+    assert len(refuse) == 1 and len(build) == 1 and refuse[0] < build[0], (refuse, build)
+    row = {r["id"]: r for r in ROUTES}["E9b"]
+    assert row["label"] == LABELS["E9b"] == BACKTEST_IMPORTERS["browser_tests/world.py"] == "HARNESS_SYNTHETIC" and "HARNESS_SYNTHETIC" in BACKTEST_CLASSES

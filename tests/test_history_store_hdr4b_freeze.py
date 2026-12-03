@@ -50,13 +50,18 @@ def at_base(rel):
     return TR.at(FL.BASE_HDR4B, rel)
 
 
+M4A_MOVED = tuple(sorted(FL.EDITED_M4A - {"tests/test_history_store_hdr4b_freeze.py"}))   # M4A restage (design 7a): its edited files, read at BASE_M4A (tests/test_m4a_freeze.py F06M)
+
+
 def now_text(rel):
+    if rel in M4A_MOVED:
+        return TR.at(FL.BASE_M4A, rel)
     return (ROOT / rel).read_text(encoding="utf-8").replace("\r\n", "\n")
 
 
 def changed_files(base):
-    c = set(_git("diff", "--name-only", base).split()) | set(_git("ls-files", "--others", "--exclude-standard").split())
-    return {p for p in c if not p.startswith(SCRATCH)}
+    # M4A restage (design 7a): HDR-4b's side is the fixed diff from `base` to BASE_M4A; the working tree's change set belongs to tests/test_m4a_freeze.py
+    return set(_git("diff", "--name-only", base, FL.BASE_M4A).split())
 
 
 # ============================================================================================================ F01
@@ -79,7 +84,7 @@ def test_F01_the_change_set_is_exactly_the_declared_files_and_validate_py_is_byt
     assert subprocess.run(["git", "diff", "--quiet", FL.BASE_HDR4B, "--", "history_store/validate.py"], cwd=ROOT).returncode == 0
     assert _git("hash-object", "history_store/validate.py").strip() == _git("rev-parse", f"{FL.BASE_HDR4B}:history_store/validate.py").strip()
     assert not {p for p in changed if p.startswith(("historical_data/", "research_gate/", "md_eval/"))}
-    assert subprocess.run(["git", "diff", "--quiet", FL.BASE_HDR4B, "--", "historical_data", "research_gate", "md_eval", "tests/test_i1_census.py",
+    assert subprocess.run(["git", "diff", "--quiet", FL.BASE_HDR4B, FL.BASE_M4A, "--", "historical_data", "research_gate", "md_eval", "tests/test_i1_census.py",
                            "tests/test_mda_freeze.py", "tests/test_mdb_freeze.py", "tests/test_historical_data_mda.py"], cwd=ROOT).returncode == 0
     package = {p.relative_to(ROOT).as_posix() for p in (ROOT / "history_store").rglob("*") if p.is_file()
                and not (p.suffix == ".pyc" and p.parent.name == "__pycache__")}
@@ -97,10 +102,9 @@ def test_F02_the_ci_manifest_gains_exactly_the_four_new_test_files_in_the_core_g
     assert i == len(base["groups"][group]["files"])                                       # at the end of the core group
     assert now["groups"][group] == {**base["groups"][group], "files": base["groups"][group]["files"][:i] + new + base["groups"][group]["files"][i:]}
     assert {p.split("/")[-1] for p in FL.NEW_HDR4B if p.startswith("tests/test_")} == set(new)
-    h = TH._ci_helper()
     count = sum(len(v["files"]) for v in base["groups"].values())
-    assert h.problems(h.load()) == [] and sum(len(v["files"]) for v in h.load().values()) == count + 4 == len(h.discovered())
-    assert FL.LEDGER[".github/ci/pytest_groups.json"] == FL.sha(now_text(".github/ci/pytest_groups.json"))
+    assert sum(len(v["files"]) for v in now["groups"].values()) == count + 4   # M4A restage (design 7a): at BASE_M4A; the live helper count is F01M's of tests/test_m4a_freeze.py
+    assert FL.ledger_at(FL.BASE_M4A)[".github/ci/pytest_groups.json"] == FL.sha(now_text(".github/ci/pytest_groups.json"))   # M4A restage (design 7a): both at BASE_M4A
 
 
 # ============================================================================================================ F03
@@ -159,7 +163,7 @@ def test_F05_the_ledger_changes_only_by_the_hdr4b_block_undo_hdr4b_and_the_rehas
     base_fl, fl = at_base("tests/freeze_ledger.py"), now_text("tests/freeze_ledger.py")
     led = lambda t: t[t.index("\nLEDGER = {\n") + 1:t.index("}\n", t.index("\nLEDGER = {\n")) + 2]  # noqa: E731
     base_ledger, ledger = ast.literal_eval(led(base_fl)[len("LEDGER = "):]), ast.literal_eval(led(fl)[len("LEDGER = "):])
-    assert FL.ledger_at(FL.BASE_HDR4B) == base_ledger and ledger == FL.LEDGER and set(ledger) == set(base_ledger)   # no new registration
+    assert FL.ledger_at(FL.BASE_HDR4B) == base_ledger and ledger == FL.ledger_at(FL.BASE_M4A) and set(ledger) == set(base_ledger)   # no new registration (M4A restage, design 7a: the ledger at BASE_M4A)
     rehashed = {k for k in base_ledger if base_ledger[k] != ledger[k]}
     assert rehashed == FL.NEW_LEDGER_HDR4B == {k for k in base_ledger if k in FL.EDITED_HDR4B}
     for rel in sorted(rehashed):

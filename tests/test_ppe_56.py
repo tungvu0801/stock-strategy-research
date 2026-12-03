@@ -527,12 +527,23 @@ def _bar_store(path: Path, series):
     conn.close()
 
 
-def test_R1_replay_tool_runs_point_in_time_on_a_stored_series(tmp_path):
+def test_R1_replay_tool_runs_point_in_time_on_a_stored_series(tmp_path, monkeypatch):
     from ppe import replay as RP
     series = {"NVDA": shock(walk(21, n=160), -0.2, 4.0, days=3), "AMD": walk(22, n=160), "MU": walk(23, n=160), "AVGO": walk(24, n=160), "SPY": walk(25, n=160, vol=0.008)}
     db = tmp_path / "bars.db"
     _bar_store(db, series)
     assert RP.stored_symbols(str(db)) == ["AMD", "AVGO", "MU", "NVDA", "SPY"]
+    # S5 M4a (E12): the stored-series replay refuses, fail-closed, and writes nothing
+    with pytest.raises(RP.ReplayClosed) as e:
+        RP.run(str(db), tmp_path / "out", symbols=["NVDA", "AMD"], packets_by_symbol={})
+    assert e.value.code == RP.UNGATED_REPLAY_CLOSED == "UNGATED_REPLAY_CLOSED" and not (tmp_path / "out").exists()
+
+    # S5 M4a (R3-D2 a): the pipeline after the loader, unchanged, through a test-only seam that returns the series exactly as the pre-M4a loader built them
+    def stored_series_double(db_path):
+        assert db_path == str(db)
+        return {s: [DailyBar(date=b.date, open=float(b.open), high=float(b.high), low=float(b.low), close=float(b.close), volume=float(b.volume or 0.0))
+                    for b in sorted(series[s], key=lambda b: b.date)] for s in sorted(series)}
+    monkeypatch.setattr(RP, "load_stored_series", stored_series_double)
     summary = RP.run(str(db), tmp_path / "out", symbols=["NVDA", "AMD"], packets_by_symbol={})
     assert summary["observations"] == 2 * (160 - RP.FIRST_EVAL_SESSIONS) and summary["symbols"] == ["AMD", "NVDA"]
     assert summary["per_symbol"]["NVDA"]["benchmark_kind"] == "PEER_BASKET" and summary["per_symbol"]["NVDA"]["min_stretch"] <= -75

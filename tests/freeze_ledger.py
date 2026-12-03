@@ -5,7 +5,7 @@ The earlier freeze tests pin execution, Trader View, route and UI files to their
 purpose. Instead of loosening any freeze test, every such file is registered here with the SHA-256 of the exact text Stage 6.8 leaves, and
 the freeze tests read it through `view()`: a registered file whose text matches its hash is seen exactly as it was on main (BASE_68), where
 every freeze test passed. Any other change - or any later edit of a registered file without updating its hash - still fails, and
-tests/test_bot_activity_68.py::test_F01 proves that the change set since main is exactly NEW_68 + NEW_69 + NEW_691 + NEW_610A + NEW_610C + NEW_541 + NEW_611FIX + NEW_OPS + NEW_610D + NEW_542 + NEW_70 + NEW_71 + NEW_72 + NEW_73 + NEW_731 + NEW_74 + NEW_75 + NEW_78 + NEW_78B1 + NEW_W1 + NEW_W2A + NEW_W2B + NEW_W2C + NEW_EX06 + NEW_XSS01 + NEW_PANEL + NEW_J04 + NEW_GATE + NEW_REC + NEW_MDA + NEW_MDB + NEW_I1 plus this ledger.
+tests/test_bot_activity_68.py::test_F01 proves that the change set since main is exactly NEW_68 + NEW_69 + NEW_691 + NEW_610A + NEW_610C + NEW_541 + NEW_611FIX + NEW_OPS + NEW_610D + NEW_542 + NEW_70 + NEW_71 + NEW_72 + NEW_73 + NEW_731 + NEW_74 + NEW_75 + NEW_78 + NEW_78B1 + NEW_W1 + NEW_W2A + NEW_W2B + NEW_W2C + NEW_EX06 + NEW_XSS01 + NEW_PANEL + NEW_J04 + NEW_GATE + NEW_REC + NEW_MDA + NEW_MDB + NEW_I1 + NEW_M4A plus this ledger.
 Stage 6.9 extends the same ledger (its edits of registered files are new hashes; its new files are NEW_69) - BASE_68 stays the view base.
 
 Stage 6.9.1 (the unified external exposure gate) is the first stage that changes EXECUTION SEMANTICS on purpose: a new entry control,
@@ -249,6 +249,17 @@ test re-pointed, the three directory-exact research_gate/ isolation exemptions a
 every changed test function. MD-B's freeze test reads I-1B-1's files at BASE_I1 (design 7a; its change set is the fixed diff to BASE_I1);
 MD-A's, the panel's, J-04's, the gate's and the recovery's freeze tests are not edited. tests/test_i1_freeze.py pins it (BASE_I1 / NEW_I1 /
 EDITED_I1); tests/test_i1_*.py pin the behaviour.
+
+M4A restage (S5 M4a: E12 closure, E9b classification; RESTAGE r1-r4 on the approved spec r3.1) closes the ungated replay over the app's own
+bar store: ppe/replay.py's load_stored_series refuses (ReplayClosed, UNGATED_REPLAY_CLOSED) as its first statement, before any database access,
+so ppe.replay and demand.replay (CLI and library) refuse before writing anything; SEMANTIC_M4A names that one file. The harness world (E9b) is
+classified HARNESS_SYNTHETIC with two census invariants. Its base BASE_M4A is the HDR-4b commit, the top of the local stack. NEW_LEDGER_M4A
+registers ppe/replay.py and tests/test_ppe_56.py (both unchanged from BASE_68 to BASE_M4A); it re-hashes the two registered files it edits;
+UNDO_M4A undoes its exact in-place edits of older test files (the change-set unions, the six undo chains, the two SEMANTIC_M4A exemptions of the
+raw ppe/*.py text pins, one ledger-key union, the live CI count of I-1B-1's freeze test, test_ppe_56's test_R1, the census and HDR-4b's freeze
+test migrated); SEMANTIC_TESTS_M4A and ADDED_DEFS_M4A declare every changed and added test definition. HDR-4b's freeze test reads M4A's files
+at BASE_M4A (design 7a; its change set is the fixed diff to BASE_M4A); no older freeze test is migrated except HDR-4b's; EX-06's ledger-key union and I-1B-1's live CI count gain M4A terms. tests/test_m4a_freeze.py pins it
+(BASE_M4A / NEW_M4A / EDITED_M4A); tests/test_m4a_replay_closed.py and tests/test_i1_census.py pin the behaviour.
 """
 import hashlib
 import subprocess
@@ -4535,9 +4546,244 @@ ADDED_DEFS_HDR4B = {                                                            
     'tests/test_history_store_core.py::=MODULES': "HDR4B-A01 the twelve sorted module names of the package, placed after ALLOWED (r3 C1); X01 and the HDR-4a freeze test's X01H compare with it",
     'tests/test_history_store_freeze.py::=HDR4B_MOVED': "HDR4B-A02 design 7a: HDR-4b's edited files but the HDR-4a freeze test itself, which now_text reads at BASE_HDR4B (the precedent MDB_MOVED)",
 }
+BASE_M4A = '0b442138b4ae8c66b6c7dbbd1634713c39858c3c'                                    # HDR-4b committed on hdr/hdr4b-bundles (tree 0ec0bea8); the M4A restage base
+NEW_M4A = {'tests/test_m4a_freeze.py', 'tests/test_m4a_replay_closed.py'}   # M4A (S5 M4a restaged): the E12 refusal tests and its freeze test (exactly 2)
+EDITED_M4A = {'.github/ci/pytest_groups.json', 'ppe/replay.py', 'tests/freeze_ledger.py', 'tests/test_bot_activity_68.py', 'tests/test_chart_empty_state_611fix.py',
+              'tests/test_decision_flow_610c.py', 'tests/test_engine_health_610d.py', 'tests/test_evidence_gate_541.py', 'tests/test_evidence_refresh_542.py',
+              'tests/test_ex06_freeze.py', 'tests/test_forward_paper_610a.py', 'tests/test_history_store_hdr4b_freeze.py', 'tests/test_i1_census.py',
+              'tests/test_i1_freeze.py', 'tests/test_market_intel_70.py', 'tests/test_market_intel_collector_73.py', 'tests/test_market_intel_quality_74.py',
+              'tests/test_market_intel_schema_v2_731.py', 'tests/test_market_intel_sources_72.py', 'tests/test_market_intel_store_71.py', 'tests/test_market_scan_75.py',
+              'tests/test_ppe_56.py', 'tests/test_robinhood_portfolio_69.py', 'tests/test_runtime_reliability_ops.py', 'tests/test_sip_eval_78b1.py',
+              'tests/test_strategy_validation_62.py', 'tests/test_swing_pullback_78.py', 'tests/test_unified_exposure_gate_691.py', 'tests/test_wave1_safety_remediation.py',
+              'tests/test_wave2_pra.py', 'tests/test_wave2_pra_accounting.py', 'tests/test_wave2_prb.py', 'tests/test_wave2_prc.py'}   # exactly 33: the owner-approved list (sha256 8df3bbbb)
+SEMANTIC_M4A = {                                                                          # M4A: the INTENTIONAL production change
+    'ppe/replay.py': "M4A-P01 E12 closed (S5 M4a, owner D2 option A, D7): load_stored_series raises ReplayClosed (UNGATED_REPLAY_CLOSED) as its first statement, before any database access; ppe.replay.run, demand.replay.run and both CLIs therefore refuse before writing anything",
+}
+INSTRUMENTATION_M4A: dict = {}
+NEW_LEDGER_M4A = {'ppe/replay.py', 'tests/test_ppe_56.py'}   # RESTAGE r1 section 3.1 (r3.1 D2, R3-D3): two new registrations, unchanged from BASE_68 to BASE_M4A, edited here
+_B4_M4A = lambda rel, i, old, new: (UNDO_HDR4B[rel][i][1], UNDO_HDR4B[rel][i][1].replace(old, new, 1))   # noqa: E731 - HDR-4b's in-place edit of rel, extended by M4A
+_CH_M4A = ('FL.undo_hdr4b(rel, now_text(rel))', 'FL.undo_hdr4b(rel, FL.undo_m4a(rel, now_text(rel)))')   # an undo chain: M4A's edits undone innermost
+_AC_M4A = ('FL.undo_hdr4b("tests/test_forward_paper_610a.py", (ROOT / "tests" / "test_forward_paper_610a.py").read_text(encoding="utf-8"))',
+           'FL.undo_hdr4b("tests/test_forward_paper_610a.py", FL.undo_m4a("tests/test_forward_paper_610a.py", (ROOT / "tests" / "test_forward_paper_610a.py").read_text(encoding="utf-8")))')
+_E_M4A = ' - FL.NEW_MDA - FL.NEW_MDB - FL.NEW_I1 - FL.NEW_EXEC1 - FL.NEW_B1 - FL.NEW_HDR4A - FL.NEW_HDR4B - FL.NEW_M4A)'   # the tail of M4A's edited-file term in the Wave 2 unions
+_U_M4A = (UNDO_HDR4B['tests/test_market_intel_70.py'][0][1], UNDO_HDR4B['tests/test_market_intel_70.py'][0][1] + ' | FL.NEW_M4A | FL.EDITED_M4A')   # the plain change-set union
+_S541_M4A = ('or rel in FL.SEMANTIC_EXEC1, rel   # since then', 'or rel in FL.SEMANTIC_EXEC1 or rel in FL.SEMANTIC_M4A, rel   # since then')   # dry run DR-1: re-located at the base
+_S610D_M4A = ('or rel in FL.SEMANTIC_W1, rel   # Wave 1', 'or rel in FL.SEMANTIC_W1 or rel in FL.SEMANTIC_M4A, rel   # Wave 1')
+UNDO_M4A = {                                                                               # M4A's in-place edits of older test files: (BASE_M4A, M4A)
+    'tests/test_bot_activity_68.py': [
+        _B4_M4A('tests/test_bot_activity_68.py', 0, ' | FL.NEW_HDR4B, {"unexpected_new"', ' | FL.NEW_HDR4B | FL.NEW_M4A, {"unexpected_new"'),
+        _B4_M4A('tests/test_bot_activity_68.py', 1, ' | FL.NEW_HDR4B) - new)}', ' | FL.NEW_HDR4B | FL.NEW_M4A) - new)}'),
+    ],
+    'tests/test_i1_freeze.py': [                                                          # RESTAGE r2 R2-2: the live CI-count line only
+        (UNDO_HDR4B['tests/test_i1_freeze.py'][0][1],
+         UNDO_HDR4B['tests/test_i1_freeze.py'][0][1].replace(' | FL.NEW_HDR4B if ', ' | FL.NEW_HDR4B | FL.NEW_M4A if ', 1) + ", + M4A's two"),
+    ],
+    'tests/test_strategy_validation_62.py': [
+        _B4_M4A('tests/test_strategy_validation_62.py', 0, 'NEW_HDR4B, unchanged', 'NEW_HDR4B, NEW_M4A, unchanged'),
+        _B4_M4A('tests/test_strategy_validation_62.py', 1, ' | NEW_HDR4B', ' | NEW_HDR4B | NEW_M4A'),
+        _B4_M4A('tests/test_strategy_validation_62.py', 2, ' - NEW_HDR4B)', ' - NEW_HDR4B - NEW_M4A)'),
+    ],
+    'tests/test_wave2_pra.py': [
+        _B4_M4A('tests/test_wave2_pra.py', 0, ' | FL.NEW_HDR4B, FL.EDITED_W2A', ' | FL.NEW_HDR4B | FL.NEW_M4A, FL.EDITED_W2A'),
+        _B4_M4A('tests/test_wave2_pra.py', 1, ' - FL.NEW_HDR4A - FL.NEW_HDR4B)', ' - FL.NEW_HDR4A - FL.NEW_HDR4B) | (FL.EDITED_M4A - FL.NEW_W2A - FL.NEW_W2B'
+                ' - FL.NEW_W2C - FL.NEW_EX06 - FL.NEW_XSS01 - FL.NEW_PANEL - FL.NEW_J04 - FL.NEW_GATE - FL.NEW_REC' + _E_M4A),
+        _B4_M4A('tests/test_wave2_pra.py', 2, *_CH_M4A),
+    ],
+    'tests/test_wave2_pra_accounting.py': [
+        _B4_M4A('tests/test_wave2_pra_accounting.py', 0, *_AC_M4A),
+    ],
+    'tests/test_wave2_prb.py': [
+        _B4_M4A('tests/test_wave2_prb.py', 0, ' | FL.NEW_HDR4B, FL.EDITED_W2B', ' | FL.NEW_HDR4B | FL.NEW_M4A, FL.EDITED_W2B'),
+        _B4_M4A('tests/test_wave2_prb.py', 1, ' - FL.NEW_HDR4A - FL.NEW_HDR4B)', ' - FL.NEW_HDR4A - FL.NEW_HDR4B) | (FL.EDITED_M4A - FL.NEW_W2B - FL.NEW_W2C'
+                ' - FL.NEW_EX06 - FL.NEW_XSS01 - FL.NEW_PANEL - FL.NEW_J04 - FL.NEW_GATE - FL.NEW_REC' + _E_M4A),
+        _B4_M4A('tests/test_wave2_prb.py', 2, *_CH_M4A),
+        _B4_M4A('tests/test_wave2_prb.py', 3, *_CH_M4A),
+    ],
+    'tests/test_wave2_prc.py': [
+        _B4_M4A('tests/test_wave2_prc.py', 0, ' | FL.NEW_HDR4B else', ' | FL.NEW_HDR4B | FL.NEW_M4A else'),
+        _B4_M4A('tests/test_wave2_prc.py', 1, *_CH_M4A),
+        _B4_M4A('tests/test_wave2_prc.py', 2, *_CH_M4A),
+    ],
+    'tests/test_evidence_gate_541.py': [_U_M4A, _S541_M4A],
+    'tests/test_engine_health_610d.py': [_U_M4A, _S610D_M4A],
+    'tests/test_ex06_freeze.py': [                                                       # RESTAGE r2 R2-3: the ledger-key union only
+        ('FL.NEW_LEDGER_MDA and set(main_ledger)', 'FL.NEW_LEDGER_MDA | FL.NEW_LEDGER_M4A and set(main_ledger)'),
+    ],
+    'tests/test_i1_census.py': [
+        ('"label": "HARNESS_SYNTHETIC_PENDING_OWNER", "closure": "AA-16 (accepted, D-7a)"},',
+         '"label": "HARNESS_SYNTHETIC", "closure": "S5 M4a (owner D3, classification only): world.build has one caller, app_server.prepare, which refuses unless the database is new and not REAL_DB (C13)"},'),
+        ('"entry": "ppe/replay.py:283-299, demand/replay.py:222-238",\n'
+         '     "computes_history": True, "label": "UNGATED_REPLAY_PENDING_OWNER",\n'
+         '     "closure": "an open HIGH risk tracked separately from ID-9 (D-5): a tracking label only, authorizing no ungated replay, no historical evaluation and no "\n'
+         '                "use of replay outputs for trading decisions"},',
+         '"entry": "ppe/replay.py load_stored_series (first statement)",\n'
+         '     "computes_history": True, "label": "CLOSED_FAIL_CLOSED_M4A", "closure": "S5 M4a (owner D2 option A)"},'),
+        ('"E9b": "HARNESS_SYNTHETIC_PENDING_OWNER", "E10": "UNGATED_PRODUCT_RESEARCH", "E11": "UNGATED_PRODUCT_RESEARCH", "E12": "UNGATED_REPLAY_PENDING_OWNER"}',
+         '"E9b": "HARNESS_SYNTHETIC", "E10": "UNGATED_PRODUCT_RESEARCH", "E11": "UNGATED_PRODUCT_RESEARCH", "E12": "CLOSED_FAIL_CLOSED_M4A"}'),
+        ('"browser_tests/world.py": "HARNESS_SYNTHETIC_PENDING_OWNER",', '"browser_tests/world.py": "HARNESS_SYNTHETIC",'),
+        ('"E11_ROUTE", "HARNESS_SYNTHETIC_PENDING_OWNER"}', '"E11_ROUTE", "HARNESS_SYNTHETIC"}'),
+        ('== {"E1", "E2", "E3", "E4", "E9b", "E12"}', '== {"E1", "E2", "E3", "E4"}'),
+        ('            assert not bad, (rel, sorted(bad))\n',
+         '            assert not bad, (rel, sorted(bad))\n'
+         '\n'
+         '\n'
+         'def test_C12_E12_is_closed_fail_closed_at_its_single_loader():\n'
+         '    # S5 M4a (E12, owner D2 option A, D7): load_stored_series refuses as its first statement after the docstring, unconditionally (not inside any\n'
+         '    # branch), with the module-local reason; the loader has exactly the two declared production callers and ppe.replay only its declared importer\n'
+         '    tree = _parsed()["ppe/replay.py"][0]\n'
+         '    top = {n.name: n for n in tree.body if isinstance(n, (ast.FunctionDef, ast.ClassDef))}\n'
+         '    body = top["load_stored_series"].body\n'
+         '    doc = isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant) and isinstance(body[0].value.value, str)\n'
+         '    first = body[1] if doc else body[0]\n'
+         '    assert isinstance(first, ast.Raise) and isinstance(first.exc, ast.Call) and isinstance(first.exc.func, ast.Name) and first.exc.func.id == "ReplayClosed", ast.dump(first)\n'
+         '    msg = first.exc.args[0] if first.exc.args else None\n'
+         '    assert (isinstance(msg, ast.JoinedStr) and isinstance(msg.values[0], ast.FormattedValue) and isinstance(msg.values[0].value, ast.Name)\n'
+         '            and msg.values[0].value.id == "UNGATED_REPLAY_CLOSED"), ast.dump(first)\n'
+         '    consts = {t.id: n.value.value for n in tree.body if isinstance(n, ast.Assign) and isinstance(n.value, ast.Constant) for t in n.targets if isinstance(t, ast.Name)}\n'
+         '    assert consts.get("UNGATED_REPLAY_CLOSED") == "UNGATED_REPLAY_CLOSED"\n'
+         '    cls = top["ReplayClosed"]\n'
+         '    assert [ast.unparse(b) for b in cls.bases] == ["RuntimeError"] and any(isinstance(s, ast.Assign) and ast.unparse(s) == "code = UNGATED_REPLAY_CLOSED" for s in cls.body)\n'
+         '\n'
+         '    def loader(rel, call):\n'
+         '        f = call.func\n'
+         '        if isinstance(f, ast.Attribute):\n'
+         '            return "load_stored_series" if f.attr == "load_stored_series" else None\n'
+         '        if isinstance(f, ast.Name):\n'
+         '            return "load_stored_series" if "load_stored_series" in _resolved_names(f.id, _aliases(rel)) else None\n'
+         '        return None\n'
+         '    found = _calls(loader)\n'
+         '    want = {("ppe/replay.py", "run", 0, "all_series = load_stored_series(db_path)"), ("demand/replay.py", "run", 0, "series = load_stored_series(db_path)")}\n'
+         '    assert set(found) == want, _diff(found, want)\n'
+         '    key = ("ppe.replay", "exact", "ppe/")\n'
+         '    assert _importers(*key) == IMPORTERS[key] == {"demand/replay.py"}\n'
+         '    row = {r["id"]: r for r in ROUTES}["E12"]\n'
+         '    assert row["label"] == LABELS["E12"] == "CLOSED_FAIL_CLOSED_M4A" and row["entry"] == "ppe/replay.py load_stored_series (first statement)"\n'
+         '\n'
+         '\n'
+         'def test_C13_E9b_world_has_one_caller_and_a_scratch_only_database():\n'
+         '    # S5 M4a (E9b, owner D3: classification only): browser_tests/world.py:4, :71 build the world from an empty scratch database and the fixed-seed\n'
+         '    # synthetic fw_fixtures.Market; the only caller of world.build is app_server.prepare (:119), which refuses (:100-102) unless the database is\n'
+         '    # new and not REAL_DB, before the world is built\n'
+         '    def build_call(rel, call):\n'
+         '        f = call.func\n'
+         '        if isinstance(f, ast.Attribute):\n'
+         '            names = _dotted(f, _aliases(rel))\n'
+         '        elif isinstance(f, ast.Name):\n'
+         '            names = set(_aliases(rel).get(f.id, ())) | ({f"browser_tests.world.{f.id}"} if rel == "browser_tests/world.py" else set())\n'
+         '        else:\n'
+         '            names = set()\n'
+         '        return "world.build" if "browser_tests.world.build" in names else None\n'
+         '    found = _calls(build_call)\n'
+         '    want = {("browser_tests/app_server.py", "prepare", 0, "wd = W.build(db)")}\n'
+         '    assert set(found) == want, _diff(found, want)\n'
+         '    tree = _parsed()["browser_tests/app_server.py"][0]\n'
+         '    prep = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "prepare")\n'
+         '    refuse = [i for i, s in enumerate(prep.body) if isinstance(s, ast.If) and "REAL_DB" in ast.unparse(s.test) and "db.exists()" in ast.unparse(s.test)\n'
+         '              and isinstance(s.body[0], ast.Raise)]\n'
+         '    build = [i for i, s in enumerate(prep.body) if "W.build(" in ast.unparse(s)]\n'
+         '    assert len(refuse) == 1 and len(build) == 1 and refuse[0] < build[0], (refuse, build)\n'
+         '    row = {r["id"]: r for r in ROUTES}["E9b"]\n'
+         '    assert row["label"] == LABELS["E9b"] == BACKTEST_IMPORTERS["browser_tests/world.py"] == "HARNESS_SYNTHETIC" and "HARNESS_SYNTHETIC" in BACKTEST_CLASSES\n'),
+    ],
+    'tests/test_ppe_56.py': [
+        ('def test_R1_replay_tool_runs_point_in_time_on_a_stored_series(tmp_path):\n',
+         'def test_R1_replay_tool_runs_point_in_time_on_a_stored_series(tmp_path, monkeypatch):\n'),
+        ('    assert RP.stored_symbols(str(db)) == ["AMD", "AVGO", "MU", "NVDA", "SPY"]\n',
+         '    assert RP.stored_symbols(str(db)) == ["AMD", "AVGO", "MU", "NVDA", "SPY"]\n'
+         '    # S5 M4a (E12): the stored-series replay refuses, fail-closed, and writes nothing\n'
+         '    with pytest.raises(RP.ReplayClosed) as e:\n'
+         '        RP.run(str(db), tmp_path / "out", symbols=["NVDA", "AMD"], packets_by_symbol={})\n'
+         '    assert e.value.code == RP.UNGATED_REPLAY_CLOSED == "UNGATED_REPLAY_CLOSED" and not (tmp_path / "out").exists()\n'
+         '\n'
+         '    # S5 M4a (R3-D2 a): the pipeline after the loader, unchanged, through a test-only seam that returns the series exactly as the pre-M4a loader built them\n'
+         '    def stored_series_double(db_path):\n'
+         '        assert db_path == str(db)\n'
+         '        return {s: [DailyBar(date=b.date, open=float(b.open), high=float(b.high), low=float(b.low), close=float(b.close), volume=float(b.volume or 0.0))\n'
+         '                    for b in sorted(series[s], key=lambda b: b.date)] for s in sorted(series)}\n'
+         '    monkeypatch.setattr(RP, "load_stored_series", stored_series_double)\n'),
+    ],
+    'tests/test_history_store_hdr4b_freeze.py': [                                       # RESTAGE r2 R2-4 (design 7a): P-2, P-1, P-3, P-4, P-5, P-6
+        ('def now_text(rel):\n    return (ROOT / rel).read_text(encoding="utf-8").replace("\\r\\n", "\\n")\n',
+         'M4A_MOVED = tuple(sorted(FL.EDITED_M4A - {"tests/test_history_store_hdr4b_freeze.py"}))   # M4A restage (design 7a): its edited files, read at BASE_M4A '
+         '(tests/test_m4a_freeze.py F06M)\n\n\ndef now_text(rel):\n    if rel in M4A_MOVED:\n        return TR.at(FL.BASE_M4A, rel)\n'
+         '    return (ROOT / rel).read_text(encoding="utf-8").replace("\\r\\n", "\\n")\n'),
+        ('    c = set(_git("diff", "--name-only", base).split()) | set(_git("ls-files", "--others", "--exclude-standard").split())\n'
+         '    return {p for p in c if not p.startswith(SCRATCH)}\n',
+         "    # M4A restage (design 7a): HDR-4b's side is the fixed diff from `base` to BASE_M4A; the working tree's change set belongs to "
+         'tests/test_m4a_freeze.py\n    return set(_git("diff", "--name-only", base, FL.BASE_M4A).split())\n'),
+        ('"--quiet", FL.BASE_HDR4B, "--", "historical_data"', '"--quiet", FL.BASE_HDR4B, FL.BASE_M4A, "--", "historical_data"'),
+        ('    h = TH._ci_helper()\n    count = sum(len(v["files"]) for v in base["groups"].values())\n'
+         '    assert h.problems(h.load()) == [] and sum(len(v["files"]) for v in h.load().values()) == count + 4 == len(h.discovered())\n',
+         '    count = sum(len(v["files"]) for v in base["groups"].values())\n'
+         '    assert sum(len(v["files"]) for v in now["groups"].values()) == count + 4   # M4A restage (design 7a): at BASE_M4A; the live helper count is F01M\'s of '
+         'tests/test_m4a_freeze.py\n'),
+        ('    assert FL.LEDGER[".github/ci/pytest_groups.json"] == FL.sha(now_text(".github/ci/pytest_groups.json"))\n',
+         '    assert FL.ledger_at(FL.BASE_M4A)[".github/ci/pytest_groups.json"] == FL.sha(now_text(".github/ci/pytest_groups.json"))   # M4A restage (design 7a): both at BASE_M4A\n'),
+        (' and ledger == FL.LEDGER and set(ledger) == set(base_ledger)   # no new registration\n',
+         ' and ledger == FL.ledger_at(FL.BASE_M4A) and set(ledger) == set(base_ledger)   # no new registration (M4A restage, design 7a: the ledger at BASE_M4A)\n'),
+    ],
+    **{rel: [_U_M4A] for rel in (
+        'tests/test_chart_empty_state_611fix.py', 'tests/test_decision_flow_610c.py', 'tests/test_evidence_refresh_542.py', 'tests/test_forward_paper_610a.py',
+        'tests/test_market_intel_70.py', 'tests/test_market_intel_collector_73.py', 'tests/test_market_intel_quality_74.py', 'tests/test_market_intel_schema_v2_731.py',
+        'tests/test_market_intel_sources_72.py', 'tests/test_market_intel_store_71.py', 'tests/test_market_scan_75.py', 'tests/test_robinhood_portfolio_69.py',
+        'tests/test_runtime_reliability_ops.py', 'tests/test_sip_eval_78b1.py', 'tests/test_swing_pullback_78.py', 'tests/test_unified_exposure_gate_691.py',
+        'tests/test_wave1_safety_remediation.py')},
+}
+SEMANTIC_TESTS_M4A = {                                                                     # M4A: every changed test definition -> its reason
+    'tests/test_wave2_prc.py::test_TW01C_execution_v3_moves_exactly_the_two_changed_version_blocks': "M4A-F01 the files new since 875bc06d that hold no listed block now include M4A's new files (NEW_M4A); the two moves are checked as before",
+    'tests/test_strategy_validation_62.py::=NEW_62': "M4A-F02 NEW_62, the set of every file added after main 9fae08b that the earlier freeze tests import, gains NEW_M4A (the two M4A test files) and its import",
+    'tests/test_strategy_validation_62.py::test_F01_main_plus_only_the_stage_62_files_and_exact_edits': "M4A-F03 M4A's new files are subtracted from the no-new-execution-file check like HDR-4b's; neither is an execution file, so the check is otherwise unchanged",
+    'tests/test_bot_activity_68.py::test_F01_every_change_since_main_is_a_new_file_or_an_exact_ledger_entry': "M4A-F04 the new-file union admits NEW_M4A (the two new test files); the registered-file rule is unchanged and holds through NEW_LEDGER_M4A",
+    'tests/test_wave2_pra.py::test_F01_the_change_set_is_exactly_the_declared_files_and_no_strategy_risk_broker_or_market_data_file_changed': "M4A-F05 PR A's new / edited unions gain NEW_M4A and M4A's edits of files that existed at BASE_W2A (later stages' new files excluded); nothing else changes",
+    'tests/test_wave2_prb.py::test_F01B_the_change_set_is_exactly_the_declared_files_and_no_strategy_risk_broker_or_market_data_file_changed': "M4A-F06 PR B's new / edited unions gain NEW_M4A and M4A's edits of files that existed at BASE_W2B (later stages' new files excluded); nothing else changes",
+    'tests/test_i1_freeze.py::test_F01I_the_change_set_is_exactly_the_declared_files_and_nothing_is_hidden': "M4A-F07 the live helper count also counts M4A's two grouped test files (NEW_M4A, the OD-9 (b) form); the manifest hash is still read at BASE_EXEC1 (RESTAGE r2 R2-2)",
+    'tests/test_wave2_pra.py::test_F03_every_bookkeeping_edit_is_pinned_exactly_and_the_ledger_changes_only_the_declared_entries': "M4A-U01 the undo chain also undoes M4A's own in-place edits first (undo_m4a, innermost, before undo_hdr4b), so PR A's replay still reads main's text byte for byte",
+    'tests/test_wave2_prb.py::test_F02B_every_changed_test_function_is_declared_and_no_order_or_mode_call_was_added': "M4A-U02 the undo chain also undoes M4A's own in-place edits first (undo_m4a, innermost, before undo_hdr4b) before PR B's declared functions are compared",
+    'tests/test_wave2_prb.py::test_F03B_every_bookkeeping_edit_is_pinned_exactly_and_the_ledger_changes_only_the_declared_entries': "M4A-U03 the undo chain also undoes M4A's own in-place edits first (undo_m4a, innermost, before undo_hdr4b), so PR B's undo still reads main's text byte for byte",
+    'tests/test_wave2_prc.py::test_F02C_every_changed_test_function_is_declared_and_no_order_or_mode_call_was_added': "M4A-U04 the undo chain also undoes M4A's own in-place edits first (undo_m4a, innermost, before undo_hdr4b) before PR C's declared functions are compared",
+    'tests/test_wave2_prc.py::test_F03C_every_bookkeeping_edit_is_pinned_exactly_and_the_ledger_changes_only_the_declared_entries': "M4A-U05 the undo chain also undoes M4A's own in-place edits first (undo_m4a, innermost, before undo_hdr4b), so PR C's undo still reads main's text byte for byte",
+    'tests/test_wave2_pra_accounting.py::test_TA42_downstream_compatibility_capture_keeps_raw_values_and_the_known_consumers_are_unchanged': "M4A-U06 test_forward_paper_610a.py is read with M4A's in-place edit undone too (undo_m4a, innermost); its non-freeze tests are still compared unchanged",
+    'tests/test_ex06_freeze.py::test_F03X_every_bookkeeping_edit_is_pinned_exactly_and_the_ledger_changes_only_the_declared_entries': "M4A-U07 the live ledger's new keys also admit NEW_LEDGER_M4A (RESTAGE r2 R2-3; MD-A precedent MDA-U08); NEW_LEDGER_HDR4B is not added (re-hashes, not registrations)",
+    'tests/test_evidence_gate_541.py::test_F01_the_fix_changes_one_function_and_nothing_in_the_setup_engine_ppe_evidence_or_execution': "M4A-S01 the change-set union admits NEW_M4A | EDITED_M4A, and ppe/replay.py, M4A's one declared production edit (SEMANTIC_M4A), is exempt from the raw text pin against post() as every earlier stage's SEMANTIC_* file is (precedent: SEMANTIC_REC, SEMANTIC_EXEC1)",
+    'tests/test_engine_health_610d.py::test_F01_the_change_set_is_exactly_the_declared_files_and_touches_no_execution_strategy_or_safety_file': "M4A-S02 the change-set union admits NEW_M4A | EDITED_M4A, and ppe/replay.py, M4A's one declared production edit (SEMANTIC_M4A), is exempt from the raw text pin at BASE_610D as every earlier stage's SEMANTIC_* file is (precedent: SEMANTIC_REC)",
+    'tests/test_i1_census.py::=ROUTES': "M4A-C01 the E12 row is CLOSED_FAIL_CLOSED_M4A at its single loader (owner D2 option A) and the E9b row HARNESS_SYNTHETIC (owner D3, classification only); every other row is unchanged",
+    'tests/test_i1_census.py::=LABELS': "M4A-C02 the decided labels: E9b HARNESS_SYNTHETIC (owner D3) and E12 CLOSED_FAIL_CLOSED_M4A (owner D2 option A); every other label is unchanged",
+    'tests/test_i1_census.py::=BACKTEST_IMPORTERS': "M4A-C03 browser_tests/world.py is classified HARNESS_SYNTHETIC (owner D3, classification only); every other importer class is unchanged",
+    'tests/test_i1_census.py::=BACKTEST_CLASSES': "M4A-C04 the class HARNESS_SYNTHETIC_PENDING_OWNER becomes HARNESS_SYNTHETIC (owner D3, classification only); every other class is unchanged",
+    'tests/test_i1_census.py::test_C10_labels_are_exactly_the_decided_ones_and_detection_is_not_protection': "M4A-C05 the PENDING set is exactly {E1, E2, E3, E4}: E9b is classified (D3) and E12 is closed (D2 option A); the label and protection checks are unchanged",
+    'tests/test_ppe_56.py::test_R1_replay_tool_runs_point_in_time_on_a_stored_series': "M4A-R01 owner R3-D2 (a): the stored-series replay now refuses (UNGATED_REPLAY_CLOSED, nothing written); every original assertion is kept, AST-identical, on the pipeline after the loader through a monkeypatched test-only double",
+    'tests/test_history_store_hdr4b_freeze.py::changed_files': "M4A-T01 design 7a (P-1): HDR-4b's change set is the fixed diff from BASE_HDR4B to BASE_M4A; the working tree's belongs to tests/test_m4a_freeze.py",
+    'tests/test_history_store_hdr4b_freeze.py::now_text': "M4A-T02 design 7a (P-2): a file M4A edits (M4A_MOVED) is read at BASE_M4A, so HDR-4b's pins read HDR-4b's committed text; every other file is read from disk",
+    'tests/test_history_store_hdr4b_freeze.py::test_F01_the_change_set_is_exactly_the_declared_files_and_validate_py_is_byte_identical': "M4A-T03 design 7a (P-3): the direct diff over historical_data, research_gate, md_eval and the census is between BASE_HDR4B and BASE_M4A; every other F01 assertion is unchanged",
+    'tests/test_history_store_hdr4b_freeze.py::test_F02_the_ci_manifest_gains_exactly_the_four_new_test_files_in_the_core_group_and_the_live_count_holds': "M4A-T04 design 7a (P-4, P-5): HDR-4b's count + 4 over the groups at BASE_M4A and the manifest hash at BASE_M4A; the disk-reading helper count moves to F01M of tests/test_m4a_freeze.py",
+    'tests/test_history_store_hdr4b_freeze.py::test_F05_the_ledger_changes_only_by_the_hdr4b_block_undo_hdr4b_and_the_rehashed_entries': "M4A-T06 design 7a (P-6): the ledger is compared with the ledger at BASE_M4A, not the live LEDGER, which M4A extends by two registrations and two re-hashes",
+    **{f'{rel}::{fn}': "M4A-F08 the working-tree change set of this older freeze test also admits M4A's declared files (NEW_M4A | EDITED_M4A, since BASE_M4A); nothing else changes" for rel, fn in (
+        ('tests/test_chart_empty_state_611fix.py', 'test_F01_the_fix_changes_exactly_the_declared_files_and_no_backend_file'),
+        ('tests/test_decision_flow_610c.py', 'test_F01_stage_610c_changes_exactly_its_declared_files_and_no_execution_strategy_risk_or_policy_file'),
+        ('tests/test_evidence_refresh_542.py', 'test_F01_the_change_set_is_exactly_the_declared_files_and_no_trading_file_changed'),
+        ('tests/test_forward_paper_610a.py', 'test_F01_stage_610a_changes_exactly_its_declared_files_and_no_strategy_risk_broker_or_market_data_file'),
+        ('tests/test_market_intel_70.py', 'test_F01_the_change_set_is_exactly_the_declared_files_and_only_tests_and_the_ci_manifest_are_edited'),
+        ('tests/test_market_intel_store_71.py', 'test_F01_the_change_set_is_exactly_the_declared_files_and_no_trading_file_changed'),
+        ('tests/test_market_intel_sources_72.py', 'test_F01_the_change_set_is_exactly_the_declared_files_and_no_existing_module_changed'),
+        ('tests/test_market_intel_collector_73.py', 'test_F01_the_change_set_is_exactly_the_declared_files_and_no_existing_module_changed'),
+        ('tests/test_market_intel_schema_v2_731.py', 'test_F01_the_change_set_is_exactly_the_declared_files_and_no_existing_module_changed'),
+        ('tests/test_market_intel_quality_74.py', 'test_F01_the_change_set_is_exactly_the_declared_files_and_no_existing_module_changed'),
+        ('tests/test_market_scan_75.py', 'test_F01_the_change_set_is_exactly_the_declared_files_and_no_existing_module_changed'),
+        ('tests/test_robinhood_portfolio_69.py', 'test_F01_stage_69_changes_exactly_its_files_and_no_execution_strategy_or_risk_file'),
+        ('tests/test_runtime_reliability_ops.py', 'test_F01_the_change_set_is_exactly_the_declared_ops_files_and_touches_no_trading_code'),
+        ('tests/test_sip_eval_78b1.py', 'test_F01_the_change_set_is_exactly_the_declared_files_and_no_existing_module_changed'),
+        ('tests/test_swing_pullback_78.py', 'test_F01_the_change_set_is_exactly_the_declared_files_and_no_existing_module_changed'),
+        ('tests/test_unified_exposure_gate_691.py', 'test_F01_stage_691_changes_exactly_its_declared_files_and_no_risk_strategy_broker_or_database_file'),
+        ('tests/test_wave1_safety_remediation.py', 'test_F01_the_change_set_is_exactly_the_declared_files_and_no_strategy_market_data_broker_or_research_file_changed'))},
+}
+ADDED_DEFS_M4A = {                                                                         # M4A: every added test definition in an edited file -> its reason
+    'tests/test_i1_census.py::test_C12_E12_is_closed_fail_closed_at_its_single_loader': "M4A-A01 new (r3.1 C12): the refusal is the first statement of load_stored_series, unconditional, with the module-local reason; exactly the two declared production callers",
+    'tests/test_i1_census.py::test_C13_E9b_world_has_one_caller_and_a_scratch_only_database': "M4A-A02 new (r3.1 C13): world.build has exactly one caller, app_server.prepare, whose new-database and REAL_DB refusal precedes the build",
+    'tests/test_history_store_hdr4b_freeze.py::=M4A_MOVED': "M4A-A03 design 7a: M4A's edited files but the HDR-4b freeze test itself, which now_text reads at BASE_M4A (the precedent HDR4B_MOVED)",
+}
 
 LEDGER = {
-    ".github/ci/pytest_groups.json": "8018ad4471726b7eba14bc0d20011cb5839e69ab820ac2e81f1513f43df3cdaf",
+    ".github/ci/pytest_groups.json": "387f47256df4753554b44a3daf40902df2007058a80b0e0c2b97c6e5ef965fcb",
     ".gitignore": "d98fa877f978452439453e434c70117f472256f0da4b4f12cbe79042458ce909",
     "DESIGN_591_EXECUTION_SAFETY.md": "b17c5ce1348305cb6a72fff29c4960aa0b864ec94523d655a1592acc3ac8fcf6",
     "README.md": "9e5c442c1871f41010dfdb379e3eb90c9a34be1470316fc7d9a2f3d95101a562",
@@ -4579,6 +4825,7 @@ LEDGER = {
     "paper/alpaca_order_rules.py": "5c5bef06cbf9e2b12ab12ac74911bf9a76a96a07ea98294241d512dd9b5f26d6",
     "paper/alpaca_order_store.py": "b3738e09ed44e585e482fc3b2807b397b96642843d0691b9855de448219de755",
     "paper/alpaca_orders.py": "aa6322862cdf906e18ded2d6c7794bd585996997681df0c13b407854561915d5",
+    "ppe/replay.py": "8600fcf6a2403d172ec4beb41fc7a6934c076b564703e61f14e7974c525cd862",
     "proposals/service.py": "0f2ab55522977b2b8797b276b8b6d04d7afa939a1b73a0d0e19a528c33031a49",
     "requirements.txt": "794df147cfd0a917e5bf2b8c6580da6fd1ced8ae12b99a01a8e5b11a614c6e41",
     "safety/__init__.py": "349ac930d691e199ac1694f029de37b430a921c2a0aaf4a802e16661e59e3ca4",
@@ -4613,6 +4860,7 @@ LEDGER = {
     "tests/test_execution_safety_591.py": "6a624fea3b2eb8358030a9a01046a6a67dcc196a7699c997532d52cf98934e10",
     "tests/test_forward_validation_61.py": "679a7115b87aa217bbbfc58371a07967b9dc8d4ca8381f17bbf5610d60621d1a",
     "tests/test_history_budget_39.py": "97fb1fc1432b815a1a8b1c73ceff00d8728d5acde4aff9a16c75a6cd55babdd9",
+    "tests/test_ppe_56.py": "81daac91cbd834a3527830caa23f729ecbdac608fbcf6c172ac83c6e43d0b3e6",
     "tests/test_product_flow_612.py": "226ddfb102217b74770db0f2145bb0a4f48c327e4fc9454a8042eda907e433ce",
     "tests/test_product_ui_611.py": "c8ea6d53aa04d52669badeeab4d848581e0b9a64e62da5dc66ab336fe72b20f6",
     "tests/test_proposals_59.py": "3e2a3defac1b8e76dc52c6d5557e2f90e87a764cb4b4fc619864dc7e067092ac",
@@ -4620,7 +4868,7 @@ LEDGER = {
     "tests/test_research_flow_47.py": "5cf98db72e303989d88e77963638844ee6ccbdd24026d34549e4551d6509e39d",
     "tests/test_rotation_handoff_47.py": "cf4647f735b103e95634c514a13e7c8c7840e5a14b598fe4688a2b5124c7fe20",
     "tests/test_setups_58.py": "6a5dc561a301f7550ca2f75d88d013f5e5aad056ef05e112769f1233a5569c2e",
-    "tests/test_strategy_validation_62.py": "61ae8619a21babce1872cab8994fa517834a0089f07aa384f6404508f949e873",
+    "tests/test_strategy_validation_62.py": "634fd4c45f76be84a7bfc5e148c2fe7a9ea50240126dbd78b1d673b009c0d220",
     "tests/test_trader_view_55.py": "8f1a1f85ea60a188d677478b85e97df523c1a013c40d650a2724ca22bd5fd19a",
     "tests/test_trader_view_561.py": "57a7d0f8c97c73e1299af0c4f812d409de0015fec43be3d2b9d1ad3a190c87a0",
     "tests/test_windows_runner_60.py": "04d3935349aabb343def9c3fc415088d0db058c939a97fb9ee4ed9060ce56b99",
@@ -4944,6 +5192,16 @@ def undo_hdr4b(rel: str, text: str) -> str:
     tests/test_history_store_hdr4b_freeze.py (F03) proves the result is BASE_HDR4B's text, byte for byte."""
     text = _norm(text)
     for old, new in reversed(UNDO_HDR4B.get(rel, [])):
+        assert text.count(new) == 1, (rel, new[:80])
+        text = text.replace(new, old)
+    return text
+
+
+def undo_m4a(rel: str, text: str) -> str:
+    """`text` (a current test file) with M4A's exact in-place edits undone (last first): as at BASE_M4A. Any other file passes through.
+    tests/test_m4a_freeze.py (F03M) proves the result is BASE_M4A's text, byte for byte."""
+    text = _norm(text)
+    for old, new in reversed(UNDO_M4A.get(rel, [])):
         assert text.count(new) == 1, (rel, new[:80])
         text = text.replace(new, old)
     return text
