@@ -83,11 +83,22 @@ def at_ao(rel):
     return run.stdout.decode("utf-8").replace("\r\n", "\n")
 
 
+EC1_MOVED = tuple(sorted(FL.EDITED_EC1 - {"tests/test_ex06_freeze.py"}))   # HDR-1 EC-1 (design 7a): its edited files, read at BASE_EC1
+
+
+def at_ec1(rel):
+    run = subprocess.run(["git", "show", f"{FL.BASE_EC1}:{rel}"], cwd=ROOT, capture_output=True)
+    assert run.returncode == 0, f"{rel} is not in {FL.BASE_EC1} (fetch-depth 0 is required)"
+    return run.stdout.decode("utf-8").replace("\r\n", "\n")
+
+
 def now_text(rel):
     if rel in EXEC1_MOVED:
         return at_exec1(rel)
     if rel in AO_MOVED:
         return at_ao(rel)
+    if rel in EC1_MOVED:
+        return at_ec1(rel)
     return (ROOT / rel).read_text(encoding="utf-8").replace("\r\n", "\n")
 
 

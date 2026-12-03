@@ -126,6 +126,13 @@ def at_exec1(rel):
 AO_MOVED = tuple(sorted(FL.EDITED_AO - {"tests/test_recovery_freeze.py"}))   # Task AO r2 (design 7a): its edited files, read at BASE_AO (tests/test_ao_freeze.py F06A)
 
 
+EC1_MOVED = tuple(sorted(FL.EDITED_EC1 - {"tests/test_recovery_freeze.py"}))   # HDR-1 EC-1 (design 7a): its edited files, read at BASE_EC1
+
+
+def at_ec1(rel):
+    return at(FL.BASE_EC1, rel)
+
+
 def now_text(rel):
     if rel in MDA_MOVED:
         return at_mda(rel)
@@ -133,6 +140,8 @@ def now_text(rel):
         return at_exec1(rel)
     if rel in AO_MOVED:
         return at(FL.BASE_AO, rel)
+    if rel in EC1_MOVED:
+        return at_ec1(rel)
     return (ROOT / rel).read_text(encoding="utf-8").replace("\r\n", "\n")
 
 

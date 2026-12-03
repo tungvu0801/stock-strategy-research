@@ -12,7 +12,7 @@ Boundaries (tests/test_execution_60.py pins them):
   - the safety gate blocks NEW ENTRIES only; deterministic risk-reducing exits continue; an Emergency Stop never liquidates;
   - the user controls the mode (MONITOR_ONLY by default; PAPER_AUTO is an explicit, persisted choice).
 """
-VERSION = "execution_v7"                                     # HDR-2 OD-C-7 (b1): the exhausted HIT raises the critical alert before the ATTENTION write; a new 6.10A cohort
+VERSION = "execution_v8"  # HDR-1 EC-1: the entry SESSION_POLICY row measures the near-close cutoff from autorun/calendar.py and refuses uncovered dates and covered holidays; a new 6.10A cohort
 STAGE = "6.0"
 
 MODES = ("MONITOR_ONLY", "PAPER_AUTO")

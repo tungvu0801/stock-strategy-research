@@ -5,7 +5,7 @@ The earlier freeze tests pin execution, Trader View, route and UI files to their
 purpose. Instead of loosening any freeze test, every such file is registered here with the SHA-256 of the exact text Stage 6.8 leaves, and
 the freeze tests read it through `view()`: a registered file whose text matches its hash is seen exactly as it was on main (BASE_68), where
 every freeze test passed. Any other change - or any later edit of a registered file without updating its hash - still fails, and
-tests/test_bot_activity_68.py::test_F01 proves that the change set since main is exactly NEW_68 + NEW_69 + NEW_691 + NEW_610A + NEW_610C + NEW_541 + NEW_611FIX + NEW_OPS + NEW_610D + NEW_542 + NEW_70 + NEW_71 + NEW_72 + NEW_73 + NEW_731 + NEW_74 + NEW_75 + NEW_78 + NEW_78B1 + NEW_W1 + NEW_W2A + NEW_W2B + NEW_W2C + NEW_EX06 + NEW_XSS01 + NEW_PANEL + NEW_J04 + NEW_GATE + NEW_REC + NEW_MDA + NEW_MDB + NEW_I1 + NEW_M4A + NEW_LF1 + NEW_AO plus this ledger.
+tests/test_bot_activity_68.py::test_F01 proves that the change set since main is exactly NEW_68 + NEW_69 + NEW_691 + NEW_610A + NEW_610C + NEW_541 + NEW_611FIX + NEW_OPS + NEW_610D + NEW_542 + NEW_70 + NEW_71 + NEW_72 + NEW_73 + NEW_731 + NEW_74 + NEW_75 + NEW_78 + NEW_78B1 + NEW_W1 + NEW_W2A + NEW_W2B + NEW_W2C + NEW_EX06 + NEW_XSS01 + NEW_PANEL + NEW_J04 + NEW_GATE + NEW_REC + NEW_MDA + NEW_MDB + NEW_I1 + NEW_M4A + NEW_LF1 + NEW_AO + NEW_EC1 plus this ledger.
 Stage 6.9 extends the same ledger (its edits of registered files are new hashes; its new files are NEW_69) - BASE_68 stays the view base.
 
 Stage 6.9.1 (the unified external exposure gate) is the first stage that changes EXECUTION SEMANTICS on purpose: a new entry control,
@@ -5320,9 +5320,228 @@ SEMANTIC_TESTS_AO = {
     'tests/test_wave2_prc.py::test_TW05C_only_the_listed_functions_changed_and_only_the_listed_names_are_new': "AO-L44 bookkeeping only: the later stages' sets gain NEW_AO, EDITED_AO, SEMANTIC_AO or NEW_LEDGER_AO after the last stage's term, or the undo and pre chains apply undo_ao / pre_ao first, innermost (Task AO: frontend display changes); no assertion is weakened",
     'tests/test_wave2_prc_drawdown.py::test_TT09_the_610a_lifecycle_time_is_untouched': "AO-L45 bookkeeping only: the later stages' sets gain NEW_AO, EDITED_AO, SEMANTIC_AO or NEW_LEDGER_AO after the last stage's term, or the undo and pre chains apply undo_ao / pre_ao first, innermost (Task AO: frontend display changes); no assertion is weakened",
 }
+BASE_EC1 = '654905362d597e40357df08311cda0eedd0bb83a'                                   # the AO r2 commit (the base of HDR-1 EC-1 restaged: the early-close-aware entry cutoff, execution_v8)
+NEW_EC1 = {'tests/test_ec1_close_cutoff.py', 'tests/test_ec1_freeze.py'}                  # HDR-1 EC-1: TE-1..TE-13 (CI execution) and the EC1 freeze pins (CI core)
+EDITED_EC1 = {'.github/ci/pytest_groups.json', 'autorun/calendar.py', 'autorun/session.py', 'execution/__init__.py', 'execution/engine.py', 'tests/freeze_ledger.py', 'tests/test_ao_freeze.py',
+              'tests/test_bot_activity_68.py', 'tests/test_bot_position_recovery.py', 'tests/test_chart_empty_state_611fix.py', 'tests/test_decision_flow_610c.py',
+              'tests/test_dynamic_universe_610c.py', 'tests/test_engine_health_610d.py', 'tests/test_evidence_gate_541.py', 'tests/test_evidence_refresh_542.py',
+              'tests/test_ex06_freeze.py', 'tests/test_forward_paper_610a.py', 'tests/test_gate_freeze.py', 'tests/test_i1_freeze.py', 'tests/test_lf1_freeze.py', 'tests/test_market_intel_70.py', 'tests/test_market_intel_collector_73.py',
+              'tests/test_market_intel_quality_74.py', 'tests/test_market_intel_schema_v2_731.py', 'tests/test_market_intel_sources_72.py', 'tests/test_market_intel_store_71.py',
+              'tests/test_market_scan_75.py', 'tests/test_mda_freeze.py', 'tests/test_mdb_freeze.py', 'tests/test_recovery_freeze.py', 'tests/test_robinhood_portfolio_69.py',
+              'tests/test_runtime_reliability_ops.py', 'tests/test_sip_eval_78b1.py', 'tests/test_strategy_validation_62.py', 'tests/test_swing_pullback_78.py',
+              'tests/test_unified_exposure_gate_691.py', 'tests/test_wave1_safety_remediation.py', 'tests/test_wave2_pra.py', 'tests/test_wave2_pra_accounting.py',
+              'tests/test_wave2_prb.py', 'tests/test_wave2_prc.py'}   # the entry row, its version, two documentation lines, the CI entries, the older freeze tests' unions / chains / fixed-commit readers, the :1351 pin, bookkeeping
+SEMANTIC_EC1 = {                                                                            # HDR-1 EC-1 (r5 2.1-2.3 as r7 re-bases them): the INTENTIONAL change, file by file
+    'execution/engine.py': "HDR-1 EC-1 (design E-B, OD-19 (a)): the entry SESSION_POLICY row (entry_session_policy, called at :194 in place of session_policy) also BLOCKS a new Alpaca PAPER entry within near_close_minutes of the authoritative close (autorun/calendar.py close_minute: 13:00 on an early close), after that close, on a covered exchange holiday, on any date the execution calendar does not cover, and when the execution calendar is unreadable; a base BLOCK keeps its reason; the row's input gains calendar, calendar_close_minute and calendar_minutes_to_close; exits keep session_policy unchanged (X-b); the frozen session_rule text and frozen_hash stay unchanged as a true upper bound (FC-0)",
+    'execution/__init__.py': "VERSION execution_v8 (HDR-1 EC-1): EC-1 moves exactly the version block execution/engine.py::entry_controls and pins its own blocks from here on (VERSION_PINS_EC1); a new 6.10A cohort; an active forward run is suspended (EXECUTION_VERSION_CHANGED, COHORT_CHANGED, CONFIG_CHANGED)",
+    'autorun/calendar.py': "documentation only, made true by EC-1 (:7, OD-1d (a)); code AST identical; CALENDAR_VERSION unchanged; the comment at autorun/__init__.py:28 still says 'the executor's unchanged SESSION_POLICY control'; it is left for the next stage that edits that file",
+    'autorun/session.py': "documentation only, made true by EC-1 (:9, OD-1d (a)); code AST identical; CALENDAR_VERSION unchanged; the comment at autorun/__init__.py:28 still says 'the executor's unchanged SESSION_POLICY control'; it is left for the next stage that edits that file",
+}
+INSTRUMENTATION_EC1 = {}                                                                   # HDR-1 EC-1: no executor instrumentation
+NEW_LEDGER_EC1 = set()                                                                     # no new registration
+UNDO_EC1 = {                                                                               # HDR-1 EC-1's in-place edits of older test files: (BASE_EC1, EC-1)
+    **{rel: [('FL.NEW_AO | FL.EDITED_AO', 'FL.NEW_AO | FL.EDITED_AO | FL.NEW_EC1 | FL.EDITED_EC1')] for rel in (
+        'tests/test_chart_empty_state_611fix.py', 'tests/test_evidence_refresh_542.py', 'tests/test_market_intel_70.py', 'tests/test_market_intel_collector_73.py',
+        'tests/test_market_intel_quality_74.py', 'tests/test_market_intel_schema_v2_731.py', 'tests/test_market_intel_sources_72.py', 'tests/test_market_intel_store_71.py',
+        'tests/test_market_scan_75.py', 'tests/test_robinhood_portfolio_69.py', 'tests/test_runtime_reliability_ops.py', 'tests/test_sip_eval_78b1.py',
+        'tests/test_swing_pullback_78.py')},
+    'tests/test_wave1_safety_remediation.py': [
+        ('FL.NEW_AO | FL.EDITED_AO', 'FL.NEW_AO | FL.EDITED_AO | FL.NEW_EC1 | FL.EDITED_EC1'),
+        ('    assert {"execution/engine.py", "execution/broker.py", "safety/engine.py", "proposals/engine.py", "proposals/__init__.py"}.isdisjoint(changed - ({"safety/engine.py"} & set(FL.SEMANTIC_PANEL)))   # risk controls panel: its label-only icon_label edit of safety/engine.py, pinned line by line by tests/test_panel_freeze.py F02P   # the rules and limits',
+         '    assert {"execution/engine.py", "execution/broker.py", "safety/engine.py", "proposals/engine.py", "proposals/__init__.py"}.isdisjoint(changed - ({"safety/engine.py"} & set(FL.SEMANTIC_PANEL)) - ({"execution/engine.py"} & set(FL.SEMANTIC_EC1)))   # risk controls panel: its label-only icon_label edit of safety/engine.py, pinned line by line by tests/test_panel_freeze.py F02P   # the rules and limits'),
+    ],
+    'tests/test_dynamic_universe_610c.py': [
+        ('SEMANTIC_REC, SEMANTIC_AO  # noqa', 'SEMANTIC_REC, SEMANTIC_AO, SEMANTIC_EC1  # noqa'),
+        (' or rel in SEMANTIC_AO), rel', ' or rel in SEMANTIC_AO or rel in SEMANTIC_EC1), rel'),
+    ],
+    'tests/test_ex06_freeze.py': [
+        ('def now_text(rel):\n    if rel in EXEC1_MOVED:\n        return at_exec1(rel)\n    if rel in AO_MOVED:\n        return at_ao(rel)\n',
+         'EC1_MOVED = tuple(sorted(FL.EDITED_EC1 - {"tests/test_ex06_freeze.py"}))   # HDR-1 EC-1 (design 7a): its edited files, read at BASE_EC1\n\n\n'
+         'def at_ec1(rel):\n    run = subprocess.run(["git", "show", f"{FL.BASE_EC1}:{rel}"], cwd=ROOT, capture_output=True)\n'
+         '    assert run.returncode == 0, f"{rel} is not in {FL.BASE_EC1} (fetch-depth 0 is required)"\n'
+         '    return run.stdout.decode("utf-8").replace("\\r\\n", "\\n")\n\n\n'
+         'def now_text(rel):\n    if rel in EXEC1_MOVED:\n        return at_exec1(rel)\n    if rel in AO_MOVED:\n        return at_ao(rel)\n    if rel in EC1_MOVED:\n        return at_ec1(rel)\n'),
+    ],
+    'tests/test_bot_activity_68.py': [
+        ('FL.NEW_AO, {"unexpected_new"', 'FL.NEW_AO | FL.NEW_EC1, {"unexpected_new"'),
+        ('FL.NEW_AO) - new)}', 'FL.NEW_AO | FL.NEW_EC1) - new)}'),
+    ],
+    'tests/test_bot_position_recovery.py': [
+        ('X.VERSION == "execution_v7" and "Closed outside the app" not in json.dumps(frozen_controls())   # EXEC-P1 C1: the gate\'s execution_v6 (brief 8); HDR-2 (b1): execution_v7\n',
+         'X.VERSION == "execution_v8" and "Closed outside the app" not in json.dumps(frozen_controls())   # EXEC-P1 C1: the gate\'s execution_v6 (brief 8); HDR-2 (b1): execution_v7; HDR-1 EC-1: execution_v8\n'),
+    ],
+    'tests/test_decision_flow_610c.py': [
+        ('FL.NEW_AO | FL.EDITED_AO', 'FL.NEW_AO | FL.EDITED_AO | FL.NEW_EC1 | FL.EDITED_EC1'),
+        (' or rel in FL.SEMANTIC_AO, rel   # since then: only', ' or rel in FL.SEMANTIC_AO or rel in FL.SEMANTIC_EC1, rel   # since then: only'),
+    ],
+    'tests/test_engine_health_610d.py': [
+        ('FL.NEW_AO | FL.EDITED_AO', 'FL.NEW_AO | FL.EDITED_AO | FL.NEW_EC1 | FL.EDITED_EC1'),
+        (' or rel in FL.SEMANTIC_AO or p.read_text(', ' or rel in FL.SEMANTIC_AO or rel in FL.SEMANTIC_EC1 or p.read_text('),
+    ],
+    'tests/test_evidence_gate_541.py': [
+        ('FL.NEW_AO | FL.EDITED_AO', 'FL.NEW_AO | FL.EDITED_AO | FL.NEW_EC1 | FL.EDITED_EC1'),
+        (' or rel in FL.SEMANTIC_AO, rel   # since then: Stage 6.10D', ' or rel in FL.SEMANTIC_AO or rel in FL.SEMANTIC_EC1, rel   # since then: Stage 6.10D'),
+    ],
+    'tests/test_forward_paper_610a.py': [
+        ('FL.NEW_AO | FL.EDITED_AO', 'FL.NEW_AO | FL.EDITED_AO | FL.NEW_EC1 | FL.EDITED_EC1'),
+        ('FL.pre_ao(rel, now_text(rel))', 'FL.pre_ao(rel, FL.pre_ec1(rel, now_text(rel)))'),
+    ],
+    'tests/test_unified_exposure_gate_691.py': [
+        ('FL.NEW_AO | FL.EDITED_AO', 'FL.NEW_AO | FL.EDITED_AO | FL.NEW_EC1 | FL.EDITED_EC1'),
+        ('FL.pre_ao(rel, _now(rel))', 'FL.pre_ao(rel, FL.pre_ec1(rel, _now(rel)))'),
+    ],
+    'tests/test_gate_freeze.py': [
+        ('def now_text(rel):\n',
+         'EC1_MOVED = tuple(sorted(FL.EDITED_EC1 - {"tests/test_gate_freeze.py"}))   # HDR-1 EC-1 (design 7a): its edited files, read at BASE_EC1\n\n\n'
+         'def at_ec1(rel):\n    return at(FL.BASE_EC1, rel)\n\n\ndef now_text(rel):\n'),
+        ('        return at(FL.BASE_AO, rel)\n', '        return at(FL.BASE_AO, rel)\n    if rel in EC1_MOVED:\n        return at_ec1(rel)\n'),
+    ],
+    'tests/test_i1_freeze.py': [
+        ('FL.NEW_AO if p.startswith("tests/test_")}', 'FL.NEW_AO | FL.NEW_EC1 if p.startswith("tests/test_")}'),
+        (', + AO\'s one\n', ', + AO\'s one, + EC-1\'s two\n'),
+        ('    assert set(_git("diff", "--name-only", FL.BASE_EXEC1, "--", "execution").split()) <= FL.NEW_EXEC1 | FL.EDITED_EXEC1                                            # ... and since then only C1\'s declared files\n',
+         '    assert set(_git("diff", "--name-only", FL.BASE_EXEC1, FL.BASE_EC1, "--", "execution").split()) <= FL.NEW_EXEC1 | FL.EDITED_EXEC1                               # ... and from then to BASE_EC1 only C1\'s declared files\n'
+         '    assert set(_git("diff", "--name-only", FL.BASE_EC1, "--", "execution").split()) <= FL.NEW_EC1 | FL.EDITED_EC1                                                  # HDR-1 EC-1 (design 7a): since BASE_EC1 only EC-1\'s declared files\n'),
+    ],
+    'tests/test_mda_freeze.py': [
+        ('def now_text(rel):\n',
+         'EC1_MOVED = tuple(sorted(FL.EDITED_EC1 - {"tests/test_mda_freeze.py"}))   # HDR-1 EC-1 (design 7a): its edited files, read at BASE_EC1\n\n\n'
+         'def at_ec1(rel):\n    return at(FL.BASE_EC1, rel)\n\n\ndef now_text(rel):\n'),
+        ('        return at(FL.BASE_AO, rel)\n', '        return at(FL.BASE_AO, rel)\n    if rel in EC1_MOVED:\n        return at_ec1(rel)\n'),
+        ('    assert set(_git("diff", "--name-only", FL.BASE_EXEC1, "--", "execution", "autorun").split()) <= FL.NEW_EXEC1 | FL.EDITED_EXEC1         # ... and since then only C1\'s declared files\n',
+         '    assert set(_git("diff", "--name-only", FL.BASE_EXEC1, FL.BASE_EC1, "--", "execution", "autorun").split()) <= FL.NEW_EXEC1 | FL.EDITED_EXEC1         # ... and from then to BASE_EC1 only C1\'s declared files\n'
+         '    assert set(_git("diff", "--name-only", FL.BASE_EC1, "--", "execution", "autorun").split()) <= FL.NEW_EC1 | FL.EDITED_EC1                            # HDR-1 EC-1 (design 7a): since BASE_EC1 only EC-1\'s declared files\n'),
+    ],
+    'tests/test_mdb_freeze.py': [
+        ('    assert set(_git("diff", "--name-only", FL.BASE_EXEC1, "--", "execution").split()) <= FL.NEW_EXEC1 | FL.EDITED_EXEC1          # ... and since then only C1\'s declared files\n',
+         '    assert set(_git("diff", "--name-only", FL.BASE_EXEC1, FL.BASE_EC1, "--", "execution").split()) <= FL.NEW_EXEC1 | FL.EDITED_EXEC1          # ... and from then to BASE_EC1 only C1\'s declared files\n'
+         '    assert set(_git("diff", "--name-only", FL.BASE_EC1, "--", "execution").split()) <= FL.NEW_EC1 | FL.EDITED_EC1                             # HDR-1 EC-1 (design 7a): since BASE_EC1 only EC-1\'s declared files\n'),
+    ],
+    'tests/test_recovery_freeze.py': [
+        ('def now_text(rel):\n',
+         'EC1_MOVED = tuple(sorted(FL.EDITED_EC1 - {"tests/test_recovery_freeze.py"}))   # HDR-1 EC-1 (design 7a): its edited files, read at BASE_EC1\n\n\n'
+         'def at_ec1(rel):\n    return at(FL.BASE_EC1, rel)\n\n\ndef now_text(rel):\n'),
+        ('        return at(FL.BASE_AO, rel)\n', '        return at(FL.BASE_AO, rel)\n    if rel in EC1_MOVED:\n        return at_ec1(rel)\n'),
+    ],
+    'tests/test_lf1_freeze.py': [                                                          # AUTH COORD_441: this one line, nothing else of LF1's freeze test
+        ('    assert subprocess.run(["git", "diff", "--quiet", FL.BASE_LF1, "--", *TI1.FROZEN_LIVE_I1], cwd=ROOT).returncode == 0\n',
+         '    assert subprocess.run(["git", "diff", "--quiet", FL.BASE_LF1, "--", *(d for d in TI1.FROZEN_LIVE_I1 if d != "execution")], cwd=ROOT).returncode == 0\n'
+         '    assert "execution" in TI1.FROZEN_LIVE_I1 and subprocess.run(["git", "diff", "--quiet", FL.BASE_LF1, FL.BASE_EC1, "--", "execution"], cwd=ROOT).returncode == 0\n'
+         '    assert set(_git("diff", "--name-only", FL.BASE_EC1, "--", "execution").split()) <= FL.NEW_EC1 | FL.EDITED_EC1\n'),
+    ],
+    'tests/test_ao_freeze.py': [                                                           # design 7a: the stage directly below
+        ('def now_text(rel):\n    return (ROOT / rel)',
+         'EC1_MOVED = tuple(sorted(FL.EDITED_EC1 - {"tests/test_ao_freeze.py"}))   # HDR-1 EC-1 (design 7a): its edited files, read at BASE_EC1\n\n\n'
+         'def now_text(rel):\n    if rel in EC1_MOVED:\n        return at(FL.BASE_EC1, rel)\n    return (ROOT / rel)'),
+        ('    c = set(_git("diff", "--name-only", base).split()) | set(_git("ls-files", "--others", "--exclude-standard").split())\n    return {p for p in c if not p.startswith(SCRATCH) and (ROOT / p).exists()}\n',
+         "    # HDR-1 EC-1 (design 7a): AO's side is the fixed diff from base to BASE_EC1; the working tree's change set belongs to tests/test_ec1_freeze.py\n"
+         '    return set(_git("diff", "--name-only", base, FL.BASE_EC1).split())\n'),
+        ('"--diff-filter=D", FL.BASE_AO).split()', '"--diff-filter=D", FL.BASE_AO, FL.BASE_EC1).split()'),
+        ('    assert FL.LEDGER[".github/ci/pytest_groups.json"] == FL.sha(now_text(".github/ci/pytest_groups.json"))\n',
+         '    assert FL.ledger_at(FL.BASE_EC1)[".github/ci/pytest_groups.json"] == FL.sha(now_text(".github/ci/pytest_groups.json"))   # HDR-1 EC-1 (design 7a): AO\'s hash against its text, both at BASE_EC1\n'),
+        ('        assert ledger[rel] == FL.sha(now_text(rel)) == FL.LEDGER[rel], rel\n    start = fl.index(',
+         "        assert ledger[rel] == FL.sha(now_text(rel)) == FL.ledger_at(FL.BASE_EC1)[rel], rel   # HDR-1 EC-1 (design 7a): AO's hashes against its texts, both at BASE_EC1\n    start = fl.index("),
+    ],
+    'tests/test_strategy_validation_62.py': [
+        ('NEW_LF1, NEW_AO, unchanged as', 'NEW_LF1, NEW_AO, NEW_EC1, unchanged as'),
+        ('NEW_LF1 | NEW_AO   # Stage 6.8', 'NEW_LF1 | NEW_AO | NEW_EC1   # Stage 6.8'),
+        (' - NEW_HDR4B - NEW_M4A) | changed)', ' - NEW_HDR4B - NEW_M4A - NEW_EC1) | changed)'),
+    ],
+    'tests/test_wave2_pra.py': [
+        ('FL.NEW_AO, FL.EDITED_W2A', 'FL.NEW_AO | FL.NEW_EC1, FL.EDITED_W2A'),
+        (' - FL.NEW_LF1 - FL.NEW_AO)   # Wave 2 PR B',
+         ' - FL.NEW_LF1 - FL.NEW_AO) | (FL.EDITED_EC1 - FL.NEW_W2A - FL.NEW_W2B - FL.NEW_W2C - FL.NEW_EX06 - FL.NEW_XSS01 - FL.NEW_PANEL - FL.NEW_J04 - FL.NEW_GATE - FL.NEW_REC - FL.NEW_MDA - FL.NEW_MDB - FL.NEW_I1 - FL.NEW_EXEC1 - FL.NEW_B1 - FL.NEW_HDR4A - FL.NEW_HDR4B - FL.NEW_M4A - FL.NEW_LF1 - FL.NEW_AO - FL.NEW_EC1)   # Wave 2 PR B'),
+        ('FL.undo_ao(rel, now_text(rel))', 'FL.undo_ao(rel, FL.undo_ec1(rel, now_text(rel)))'),
+    ],
+    'tests/test_wave2_pra_accounting.py': [
+        ('FL.undo_ao("tests/test_forward_paper_610a.py", (ROOT / "tests" / "test_forward_paper_610a.py").read_text(encoding="utf-8"))',
+         'FL.undo_ao("tests/test_forward_paper_610a.py", FL.undo_ec1("tests/test_forward_paper_610a.py", (ROOT / "tests" / "test_forward_paper_610a.py").read_text(encoding="utf-8")))'),
+    ],
+    'tests/test_wave2_prb.py': [
+        ('FL.NEW_AO, FL.EDITED_W2B', 'FL.NEW_AO | FL.NEW_EC1, FL.EDITED_W2B'),
+        (' - FL.NEW_LF1 - FL.NEW_AO)   # Wave 2 PR C',
+         ' - FL.NEW_LF1 - FL.NEW_AO) | (FL.EDITED_EC1 - FL.NEW_W2B - FL.NEW_W2C - FL.NEW_EX06 - FL.NEW_XSS01 - FL.NEW_PANEL - FL.NEW_J04 - FL.NEW_GATE - FL.NEW_REC - FL.NEW_MDA - FL.NEW_MDB - FL.NEW_I1 - FL.NEW_EXEC1 - FL.NEW_B1 - FL.NEW_HDR4A - FL.NEW_HDR4B - FL.NEW_M4A - FL.NEW_LF1 - FL.NEW_AO - FL.NEW_EC1)   # Wave 2 PR C'),
+        ('FL.undo_ao(rel, now_text(rel))' + ')' * 17 + '  ', 'FL.undo_ao(rel, FL.undo_ec1(rel, now_text(rel)))' + ')' * 17 + '  '),
+        ('FL.undo_ao(rel, now_text(rel))' + ')' * 17 + ' == at_base', 'FL.undo_ao(rel, FL.undo_ec1(rel, now_text(rel)))' + ')' * 17 + ' == at_base'),
+    ],
+    'tests/test_wave2_prc.py': [
+        (' | FL.NEW_M4A else at_base(rel)), block_hashes(lambda rel: FL.pre_gate(rel, FL.pre_rec(rel, FL.pre_ao(rel, now_text(rel)))))',
+         ' | FL.NEW_M4A | FL.NEW_EC1 else at_base(rel)), block_hashes(lambda rel: FL.pre_gate(rel, FL.pre_rec(rel, FL.pre_ao(rel, FL.pre_ec1(rel, now_text(rel))))))'),
+        ('FL.undo_ao(rel, now_text(rel))' + ')' * 16 + '  ', 'FL.undo_ao(rel, FL.undo_ec1(rel, now_text(rel)))' + ')' * 16 + '  '),
+        ('FL.undo_ao(rel, now_text(rel))' + ')' * 16 + ' == at_base', 'FL.undo_ao(rel, FL.undo_ec1(rel, now_text(rel)))' + ')' * 16 + ' == at_base'),
+    ],
+}
+SEMANTIC_TESTS_EC1 = {                                                                      # HDR-1 EC-1: every changed test function -> its reason
+    'tests/test_bot_position_recovery.py::test_S03_manual_external_has_its_text_and_is_not_a_strategy_exit_and_the_frozen_controls_are_unchanged': "EC1-V01 inventory K5 (:1351): execution.VERSION is execution_v8, EC-1's bump; MANUAL_EXTERNAL and the frozen controls are checked as before",
+    'tests/test_wave2_prc.py::test_TW01C_execution_v3_moves_exactly_the_two_changed_version_blocks': "EC1-F01 erratum 1 point 1: the files new since 875bc06d that hold no listed block include EC-1's new test files (NEW_EC1), and the live side reads EC-1's production files at BASE_EC1 (pre_ec1 innermost); the two moves are checked as before",
+    'tests/test_strategy_validation_62.py::=NEW_62': "EC1-F02 NEW_62, the set of every file added after main 9fae08b that the earlier freeze tests import, gains NEW_EC1 (EC-1's two test files) and its import",
+    'tests/test_strategy_validation_62.py::test_F01_main_plus_only_the_stage_62_files_and_exact_edits': "EC1-F03 EC-1's new test files are subtracted from the no-new-execution-file check like (b1)'s; they are tests/ files, so the check is otherwise unchanged",
+    'tests/test_bot_activity_68.py::test_F01_every_change_since_main_is_a_new_file_or_an_exact_ledger_entry': "EC1-F04 the new-file union admits NEW_EC1 (tests/test_ec1_close_cutoff.py, tests/test_ec1_freeze.py); the registered-file rule is unchanged",
+    'tests/test_wave2_pra.py::test_F01_the_change_set_is_exactly_the_declared_files_and_no_strategy_risk_broker_or_market_data_file_changed': "EC1-F05 PR A's new / edited unions gain NEW_EC1 and EC-1's edits of files that existed at BASE_W2A (later stages' new files excluded); nothing else changes",
+    'tests/test_wave2_prb.py::test_F01B_the_change_set_is_exactly_the_declared_files_and_no_strategy_risk_broker_or_market_data_file_changed': "EC1-F06 PR B's new / edited unions gain NEW_EC1 and EC-1's edits of files that existed at BASE_W2B (later stages' new files excluded); nothing else changes",
+    'tests/test_i1_freeze.py::test_F01I_the_change_set_is_exactly_the_declared_files_and_nothing_is_hidden': "EC1-F07 OD-9 (b): the live helper count also counts EC-1's two grouped test files (NEW_EC1); the manifest hash is still read at BASE_EXEC1",
+    'tests/test_wave2_pra.py::test_F03_every_bookkeeping_edit_is_pinned_exactly_and_the_ledger_changes_only_the_declared_entries': "EC1-U01 the undo chain also undoes EC-1's own in-place edits first (undo_ec1, innermost, inside undo_ao), so PR A's replay still reads main's text byte for byte",
+    'tests/test_wave2_prb.py::test_F02B_every_changed_test_function_is_declared_and_no_order_or_mode_call_was_added': "EC1-U02 the undo chain also undoes EC-1's own in-place edits first (undo_ec1, innermost, inside undo_ao) before PR B's declared functions are compared",
+    'tests/test_wave2_prb.py::test_F03B_every_bookkeeping_edit_is_pinned_exactly_and_the_ledger_changes_only_the_declared_entries': "EC1-U03 the undo chain also undoes EC-1's own in-place edits first (undo_ec1, innermost, inside undo_ao), so PR B's undo still reads main's text byte for byte",
+    'tests/test_wave2_prc.py::test_F02C_every_changed_test_function_is_declared_and_no_order_or_mode_call_was_added': "EC1-U04 the undo chain also undoes EC-1's own in-place edits first (undo_ec1, innermost, inside undo_ao) before PR C's declared functions are compared",
+    'tests/test_wave2_prc.py::test_F03C_every_bookkeeping_edit_is_pinned_exactly_and_the_ledger_changes_only_the_declared_entries': "EC1-U05 the undo chain also undoes EC-1's own in-place edits first (undo_ec1, innermost, inside undo_ao), so PR C's undo still reads main's text byte for byte",
+    'tests/test_wave2_pra_accounting.py::test_TA42_downstream_compatibility_capture_keeps_raw_values_and_the_known_consumers_are_unchanged': "EC1-U06 test_forward_paper_610a.py is read with EC-1's in-place edits undone too (undo_ec1, innermost); its non-freeze tests are still compared unchanged",
+    'tests/test_forward_paper_610a.py::test_F02_the_order_decision_logic_is_unchanged_and_the_executor_only_gained_failure_swallowing_markers': "EC1-P01 the 6.10A line retention reads execution/engine.py at BASE_EC1 (pre_ec1 innermost), because EC-1 replaces :194 on purpose; the EC1 freeze test pins that delta exactly",
+    'tests/test_unified_exposure_gate_691.py::test_F02_the_execution_semantics_changed_on_purpose_and_exactly_as_declared': "EC1-P02 the 6.9.1 line retention reads execution/engine.py at BASE_EC1 (pre_ec1 innermost), because EC-1 replaces :194 on purpose; the EC1 freeze test pins that delta exactly",
+    'tests/test_decision_flow_610c.py::test_F02_execution_setups_auto_run_and_the_live_coverage_are_byte_identical_and_only_the_router_and_three_inert_flags_were_added': "EC1-S01 the live execution/ and autorun/ comparison also escapes EC-1's declared semantic files (SEMANTIC_EC1: engine.py, __init__.py, calendar.py, session.py); every other file is compared as before",
+    'tests/test_engine_health_610d.py::test_F01_the_change_set_is_exactly_the_declared_files_and_touches_no_execution_strategy_or_safety_file': "EC1-S02 the working-tree change set admits EC-1's declared files (NEW_EC1 | EDITED_EC1, since BASE_EC1), and the live execution/ and autorun/ comparison also escapes SEMANTIC_EC1; nothing else changes",
+    'tests/test_evidence_gate_541.py::test_F01_the_fix_changes_one_function_and_nothing_in_the_setup_engine_ppe_evidence_or_execution': "EC1-S03 the working-tree change set admits EC-1's declared files (NEW_EC1 | EDITED_EC1, since BASE_EC1), and the live execution/ and autorun/ comparison also escapes SEMANTIC_EC1; nothing else changes",
+    'tests/test_i1_freeze.py::test_F05I_the_frozen_trees_the_contract_the_v1_hash_mdbs_unedited_files_and_the_reviewed_blobs_hold_now': "EC1-B01 design 7a: execution/ changes from BASE_EXEC1 to BASE_EC1 only in C1's declared files (a fixed range), and since BASE_EC1 only in EC-1's declared files; every other frozen path stays live",
+    'tests/test_mdb_freeze.py::test_F02B_the_reused_packages_and_the_reviewed_md_eval_blobs_are_byte_identical_and_nothing_semantic_is_declared': "EC1-B02 design 7a: execution/ changes from BASE_EXEC1 to BASE_EC1 only in C1's declared files (a fixed range), and since BASE_EC1 only in EC-1's declared files; every other reused path stays live",
+    'tests/test_mda_freeze.py::test_F01A_the_change_set_is_exactly_the_declared_files_and_no_trading_data_layer_or_security_file_changed': "EC1-B03 design 7a: execution/ and autorun/ change from BASE_EXEC1 to BASE_EC1 only in C1's declared files (a fixed range), and since BASE_EC1 only in EC-1's declared files; every other path stays live",
+    'tests/test_lf1_freeze.py::test_F02L_md_eval_engine_verdict_the_frozen_trees_and_the_hashes_are_unchanged': "EC1-B04 design 7a (AUTH COORD_441): execution/ is unchanged from BASE_LF1 to BASE_EC1 (a fixed range), and since BASE_EC1 changes only in EC-1's declared files; the md_eval comparison and the other 15 frozen paths stay live and unchanged",
+    'tests/test_ao_freeze.py::=EC1_MOVED': "EC1-A01 design 7a: the files EC-1 edits (EDITED_EC1 minus this file) are read at BASE_EC1 (the AO r2 commit) by AO's freeze test",
+    'tests/test_ao_freeze.py::now_text': "EC1-A02 design 7a: a file EC-1 edits is read at BASE_EC1 (the AO r2 commit); every other file still reads the working tree",
+    'tests/test_ao_freeze.py::changed_files': "EC1-A03 design 7a: AO's change set is the fixed diff from its base to BASE_EC1; the working tree's change set belongs to tests/test_ec1_freeze.py F01E",
+    'tests/test_ao_freeze.py::test_F01A_the_change_set_is_exactly_the_declared_files_and_no_backend_safety_or_security_file_changes': "EC1-A04 design 7a: AO's deletions are read from BASE_AO to BASE_EC1 and its CI manifest hash is compared with the ledger at BASE_EC1; the live ones are tests/test_ec1_freeze.py F01E's and F07E's",
+    'tests/test_ao_freeze.py::test_F05A_the_ledger_changes_only_its_declarations_its_two_helpers_and_the_rehashed_entries': "EC1-A05 design 7a: AO's re-hashed ledger entries are compared with the ledger at BASE_EC1; the live ledger is tests/test_ec1_freeze.py F12E's",
+    'tests/test_mda_freeze.py::=EC1_MOVED': "EC1-M01 design 7a: the files EC-1 edits (EDITED_EC1 minus this file) are read at BASE_EC1 (the AO r2 commit) by MD-A's freeze test",
+    'tests/test_mda_freeze.py::at_ec1': "EC1-M02 design 7a: MD-A's reader of a file at the fixed commit BASE_EC1 (the AO r2 commit), for the files EC-1 edits",
+    'tests/test_mda_freeze.py::now_text': "EC1-M03 design 7a: a file EC-1 edits is read at BASE_EC1 after the older stages' fixed commits; every other file still reads the working tree",
+    'tests/test_gate_freeze.py::=EC1_MOVED': "EC1-M01 design 7a: the files EC-1 edits (EDITED_EC1 minus this file) are read at BASE_EC1 (the AO r2 commit) by the order gate's freeze test",
+    'tests/test_gate_freeze.py::at_ec1': "EC1-M02 design 7a: the gate's reader of a file at the fixed commit BASE_EC1 (the AO r2 commit), for the files EC-1 edits",
+    'tests/test_gate_freeze.py::now_text': "EC1-M03 design 7a: a file EC-1 edits is read at BASE_EC1 after the older stages' fixed commits; every other file still reads the working tree",
+    'tests/test_recovery_freeze.py::=EC1_MOVED': "EC1-M01 design 7a: the files EC-1 edits (EDITED_EC1 minus this file) are read at BASE_EC1 (the AO r2 commit) by the recovery's freeze test",
+    'tests/test_recovery_freeze.py::at_ec1': "EC1-M02 design 7a: the recovery's reader of a file at the fixed commit BASE_EC1 (the AO r2 commit), for the files EC-1 edits",
+    'tests/test_recovery_freeze.py::now_text': "EC1-M03 design 7a: a file EC-1 edits is read at BASE_EC1 after the older stages' fixed commits; every other file still reads the working tree",
+    'tests/test_chart_empty_state_611fix.py::test_F01_the_fix_changes_exactly_the_declared_files_and_no_backend_file': "EC1-F08 the working-tree change set of this older freeze test also admits EC-1's declared files (NEW_EC1 | EDITED_EC1, since BASE_EC1); nothing else changes",
+    'tests/test_decision_flow_610c.py::test_F01_stage_610c_changes_exactly_its_declared_files_and_no_execution_strategy_risk_or_policy_file': "EC1-F08 the working-tree change set of this older freeze test also admits EC-1's declared files (NEW_EC1 | EDITED_EC1, since BASE_EC1); nothing else changes",
+    'tests/test_evidence_refresh_542.py::test_F01_the_change_set_is_exactly_the_declared_files_and_no_trading_file_changed': "EC1-F08 the working-tree change set of this older freeze test also admits EC-1's declared files (NEW_EC1 | EDITED_EC1, since BASE_EC1); nothing else changes",
+    'tests/test_forward_paper_610a.py::test_F01_stage_610a_changes_exactly_its_declared_files_and_no_strategy_risk_broker_or_market_data_file': "EC1-F08 the working-tree change set of this older freeze test also admits EC-1's declared files (NEW_EC1 | EDITED_EC1, since BASE_EC1); nothing else changes",
+    'tests/test_market_intel_70.py::test_F01_the_change_set_is_exactly_the_declared_files_and_only_tests_and_the_ci_manifest_are_edited': "EC1-F08 the working-tree change set of this older freeze test also admits EC-1's declared files (NEW_EC1 | EDITED_EC1, since BASE_EC1); nothing else changes",
+    'tests/test_market_intel_store_71.py::test_F01_the_change_set_is_exactly_the_declared_files_and_no_trading_file_changed': "EC1-F08 the working-tree change set of this older freeze test also admits EC-1's declared files (NEW_EC1 | EDITED_EC1, since BASE_EC1); nothing else changes",
+    'tests/test_market_intel_sources_72.py::test_F01_the_change_set_is_exactly_the_declared_files_and_no_existing_module_changed': "EC1-F08 the working-tree change set of this older freeze test also admits EC-1's declared files (NEW_EC1 | EDITED_EC1, since BASE_EC1); nothing else changes",
+    'tests/test_market_intel_collector_73.py::test_F01_the_change_set_is_exactly_the_declared_files_and_no_existing_module_changed': "EC1-F08 the working-tree change set of this older freeze test also admits EC-1's declared files (NEW_EC1 | EDITED_EC1, since BASE_EC1); nothing else changes",
+    'tests/test_market_intel_schema_v2_731.py::test_F01_the_change_set_is_exactly_the_declared_files_and_no_existing_module_changed': "EC1-F08 the working-tree change set of this older freeze test also admits EC-1's declared files (NEW_EC1 | EDITED_EC1, since BASE_EC1); nothing else changes",
+    'tests/test_market_intel_quality_74.py::test_F01_the_change_set_is_exactly_the_declared_files_and_no_existing_module_changed': "EC1-F08 the working-tree change set of this older freeze test also admits EC-1's declared files (NEW_EC1 | EDITED_EC1, since BASE_EC1); nothing else changes",
+    'tests/test_market_scan_75.py::test_F01_the_change_set_is_exactly_the_declared_files_and_no_existing_module_changed': "EC1-F08 the working-tree change set of this older freeze test also admits EC-1's declared files (NEW_EC1 | EDITED_EC1, since BASE_EC1); nothing else changes",
+    'tests/test_robinhood_portfolio_69.py::test_F01_stage_69_changes_exactly_its_files_and_no_execution_strategy_or_risk_file': "EC1-F08 the working-tree change set of this older freeze test also admits EC-1's declared files (NEW_EC1 | EDITED_EC1, since BASE_EC1); nothing else changes",
+    'tests/test_runtime_reliability_ops.py::test_F01_the_change_set_is_exactly_the_declared_ops_files_and_touches_no_trading_code': "EC1-F08 the working-tree change set of this older freeze test also admits EC-1's declared files (NEW_EC1 | EDITED_EC1, since BASE_EC1); nothing else changes",
+    'tests/test_sip_eval_78b1.py::test_F01_the_change_set_is_exactly_the_declared_files_and_no_existing_module_changed': "EC1-F08 the working-tree change set of this older freeze test also admits EC-1's declared files (NEW_EC1 | EDITED_EC1, since BASE_EC1); nothing else changes",
+    'tests/test_swing_pullback_78.py::test_F01_the_change_set_is_exactly_the_declared_files_and_no_existing_module_changed': "EC1-F08 the working-tree change set of this older freeze test also admits EC-1's declared files (NEW_EC1 | EDITED_EC1, since BASE_EC1); nothing else changes",
+    'tests/test_unified_exposure_gate_691.py::test_F01_stage_691_changes_exactly_its_declared_files_and_no_risk_strategy_broker_or_database_file': "EC1-F08 the working-tree change set of this older freeze test also admits EC-1's declared files (NEW_EC1 | EDITED_EC1, since BASE_EC1); nothing else changes",
+    'tests/test_wave1_safety_remediation.py::test_F01_the_change_set_is_exactly_the_declared_files_and_no_strategy_market_data_broker_or_research_file_changed': "EC1-F09 freeze bookkeeping (task r6, migration (b)): Wave 1's change-set union gains EC-1's declared files, and its rule-file pin excludes execution/engine.py, which EC-1 declares in SEMANTIC_EC1 for good, as the risk controls panel's carve-out does for safety/engine.py; EC-1's change of execution/engine.py is pinned by tests/test_ec1_freeze.py F02E (every base line, the new line 194, the appended block and nothing after it), and execution/broker.py, safety/engine.py, proposals/engine.py and proposals/__init__.py stay pinned as before",
+    'tests/test_dynamic_universe_610c.py::test_I01_no_live_module_imports_the_dynamic_universe_and_the_live_coverage_files_are_byte_identical_to_the_base': "EC1-S04 freeze bookkeeping (task r6, migration (a)): the live-coverage check gains SEMANTIC_EC1, the escape that every semantic stage from W1 to REC added on this line, because EC-1 changes execution/engine.py on purpose; the dynamic-universe import check and every other comparison of the function are unchanged",
+    'tests/test_ex06_freeze.py::=EC1_MOVED': "EC1-M04 design 7a: the files EC-1 edits (EDITED_EC1 minus this file) are read at BASE_EC1 (main before EC-1) by EX-06's freeze test, after the files C1 edits (task r6, K2b)",
+    'tests/test_ex06_freeze.py::at_ec1': "EC1-M05 design 7a: EX-06's reader of a file at the fixed commit BASE_EC1 (main before EC-1), for the files EC-1 edits (task r6, K2b)",
+    'tests/test_ex06_freeze.py::now_text': "EC1-M06 design 7a: a file C1 edits is still read at BASE_EXEC1, a file that only EC-1 edits is read at BASE_EC1, and every other file still reads the working tree (task r6, K2b)",
+}
+VERSION_BLOCKS_EC1 = ('execution/engine.py::entry_session_policy', 'execution/engine.py::minutes_to_close', 'autorun/calendar.py::covered', 'autorun/calendar.py::close_minute')   # OD-17 (ii): function code only, never the table data
+VERSION_PINS_EC1 = {"execution_v8": {                                                       # HDR-1 EC-1: one table per execution version from v8 on (TE-12)
+    'execution/engine.py::entry_session_policy': '64a59559cdfa10e9507ef4d840d886aa6765bc2960baac08dce1b000d0cc2560',
+    'execution/engine.py::minutes_to_close': 'ce555aa48e262143f611603777015219617486541d2a4e99bfd40f651789107b',
+    'autorun/calendar.py::covered': 'bbe870bbc33b00fb89803cb5d49fa9b93ac8c6160a2f524af5b215c93554ea01',
+    'autorun/calendar.py::close_minute': 'd6011834fef1ebdc8c56ef8d450413f8e26880c74bd320d6f3b16efad7ba0474'}}
+VERSION_PINS_W2A["execution_v8"] = {**VERSION_PINS_W2A["execution_v7"],                 # HDR-1 EC-1: exactly entry_controls moves (its :194 calls entry_session_policy)
+                                    'execution/engine.py::entry_controls': 'd580a188305028909ed19ba2bd665d2e7fd07b09fa52e3a7734fca9456f106fa'}
 
 LEDGER = {
-    ".github/ci/pytest_groups.json": "cd43ac2b5a934cbe17b58e2738de2916b542f45895522c6d9b541a29bbaba8c2",
+    ".github/ci/pytest_groups.json": "ad6d7aaecfa562f1dbe1397c7ed6bed25e0444c46c22c1a2de1518e3457f5f1e",
     ".gitignore": "d98fa877f978452439453e434c70117f472256f0da4b4f12cbe79042458ce909",
     "DESIGN_591_EXECUTION_SAFETY.md": "b17c5ce1348305cb6a72fff29c4960aa0b864ec94523d655a1592acc3ac8fcf6",
     "README.md": "9e5c442c1871f41010dfdb379e3eb90c9a34be1470316fc7d9a2f3d95101a562",
@@ -5336,8 +5555,8 @@ LEDGER = {
     "config.py": "339a99b635146bb07c182a554e5424a4953dbcdb00bab57b39fdd676bfa306ec",
     "database/forward_validation_migrations.py": "73248fe825d0516168dfeccb8301481376e7ce7bf1b456dc535f8e0b7fafb8fb",
     "evidence/sources/sec_edgar.py": "ede7c133a055785fc1c4579c823bc85dbf6e02856da7d1d9257a0e90822c08db",
-    "execution/__init__.py": "83f76b0ef8f8a81123515f3a192cd73a06e0d1be20f10b334faafddc292adfab",
-    "execution/engine.py": "06e898d9e075ad766c247ed095806c49d994f413ecc056935e5fb9a3dbdd084c",
+    "execution/__init__.py": "66a9c77d945bfdda5392e9de423ee226b9fb491d31a6f44d6f2eaefc0ada19ef",
+    "execution/engine.py": "b43ddd6cbd380cdb9ca58c59ac1c6a5c03e7466d179310049314898ef5cd34a8",
     "execution/models.py": "177a81a89604583cfffc9254da31227c1f35fb98e376dbfdeca9448128c1bfa8",
     "execution/scheduler.py": "6d8459eecb230fa52193c24a6fd0aade17de2959162aefb43010f3da61f57183",
     "execution/service.py": "24acf7f135a3595fcd63622958a0a80a71453ae509d980c4a8aae683b2bb86e5",
@@ -5407,7 +5626,7 @@ LEDGER = {
     "tests/test_research_flow_47.py": "5cf98db72e303989d88e77963638844ee6ccbdd24026d34549e4551d6509e39d",
     "tests/test_rotation_handoff_47.py": "cf4647f735b103e95634c514a13e7c8c7840e5a14b598fe4688a2b5124c7fe20",
     "tests/test_setups_58.py": "6a5dc561a301f7550ca2f75d88d013f5e5aad056ef05e112769f1233a5569c2e",
-    "tests/test_strategy_validation_62.py": "d0515640500465f641f725f20db1a207336739dc6b0acf9b7ea29b87394f959a",
+    "tests/test_strategy_validation_62.py": "3fcc493bcc037ff40e3886d7e3ee622051156c6d0634cd3e139f74a5d565595e",
     "tests/test_trader_view_55.py": "8f1a1f85ea60a188d677478b85e97df523c1a013c40d650a2724ca22bd5fd19a",
     "tests/test_trader_view_561.py": "57a7d0f8c97c73e1299af0c4f812d409de0015fec43be3d2b9d1ad3a190c87a0",
     "tests/test_windows_runner_60.py": "04d3935349aabb343def9c3fc415088d0db058c939a97fb9ee4ed9060ce56b99",
@@ -5769,6 +5988,25 @@ def undo_ao(rel: str, text: str) -> str:
     through. tests/test_ao_freeze.py proves the result is main, byte for byte."""
     text = _norm(text)
     for old, new in reversed(UNDO_AO.get(rel, [])):
+        assert text.count(new) == 1, (rel, new[:80])
+        text = text.replace(new, old)
+    return text
+
+
+def pre_ec1(rel: str, text: str) -> str:
+    """`text` (a current file) as the AO r2 commit left it at BASE_EC1 when HDR-1 EC-1 changed it on purpose (SEMANTIC_EC1): an older freeze
+    test reads that text, where it passed. tests/test_ec1_close_cutoff.py, tests/test_ec1_freeze.py and the version pins hold the delta. Any other file passes through."""
+    if rel not in SEMANTIC_EC1:
+        return text
+    out = subprocess.run(["git", "show", f"{BASE_EC1}:{rel}"], cwd=ROOT, capture_output=True)
+    assert out.returncode == 0, f"{rel} is not in {BASE_EC1} (fetch-depth 0 is required)"
+    return _norm(out.stdout.decode("utf-8"))
+
+
+def undo_ec1(rel: str, text: str) -> str:
+    """`text` (a current test file) with HDR-1 EC-1's exact in-place edits undone (last first): as at BASE_EC1. Any other file passes through."""
+    text = _norm(text)
+    for old, new in reversed(UNDO_EC1.get(rel, [])):
         assert text.count(new) == 1, (rel, new[:80])
         text = text.replace(new, old)
     return text

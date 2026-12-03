@@ -191,7 +191,7 @@ def entry_controls(c: EntryContext) -> List[ControlEvaluation]:
     out.append(ControlEvaluation(control_id="PROPOSAL_VALIDITY", result="BLOCK" if problems else "PASS", reason="; ".join(problems) if problems else "reviewable, eligible, READY, priced",
                                  input={"proposal_id": p.proposal_id, "effective_status": p.effective_status, "final_qty": p.final_qty, "qty": qty, "qty_cap": c.qty_cap,
                                         "reference_price": p.reference_price, "invalidation_price": p.invalidation_price, "expires_at": p.expires_at, "setup_id": s.setup_id}))
-    out.append(session_policy(c.now, c.broker_clock, c.near_close_minutes))
+    out.append(entry_session_policy(c.now, c.broker_clock, c.near_close_minutes))
     # broker tradability
     if c.asset_error:
         out.append(ControlEvaluation(control_id="BROKER_TRADABILITY", result="BLOCK", reason=f"asset not readable ({c.asset_error})", input={"symbol": sym}))
@@ -386,3 +386,40 @@ def internal_state(*, position: Optional[Position], open_intent: Optional[Intent
 
 def beginner(key: str):
     return BEGINNER.get(key, BEGINNER["NONE"])
+
+
+CALENDAR_CLOSE_CUTOFF = "cal_close_v1"                                 # HDR-1 EC-1: the marker of the early-close-aware entry cutoff
+
+
+def entry_session_policy(now: datetime, broker_clock: Optional[dict], near_close_minutes: int) -> ControlEvaluation:
+    """The entry SESSION_POLICY row (HDR-1 EC-1). session_policy's base rule decides first, and its BLOCK is kept exactly. Then the static
+    execution calendar (autorun/calendar.py, read in-process): a date it does not cover and a covered exchange holiday refuse new entries,
+    and the near-close cutoff is measured from the calendar close (13:00 on an early close). An unreadable calendar refuses new entries.
+    Exits keep calling session_policy, unchanged. The base input keys stay as they are; three calendar keys are added on every path."""
+    base = session_policy(now, broker_clock, near_close_minutes)
+    d = session_date(now)
+    try:
+        from autorun import calendar as CAL
+        version = CAL.CALENDAR_VERSION
+        is_covered = CAL.covered(d)
+        close = CAL.close_minute(d) if is_covered else None
+    except Exception:  # noqa: BLE001 - OD-19 (a): a calendar that cannot be read refuses new entries, with an auditable row
+        unreadable = {**base.input, "calendar": "UNREADABLE", "calendar_close_minute": None, "calendar_minutes_to_close": None}
+        reason = base.reason if base.result == "BLOCK" else "the execution calendar is unreadable: new entries are refused"
+        return ControlEvaluation(control_id="SESSION_POLICY", result="BLOCK", reason=reason, input=unreadable)
+    et = to_et(now)
+    mtc = close - (et.hour * 60 + et.minute + et.second / 60.0) if (close is not None and et is not None) else None
+    inp = {**base.input, "calendar": version if is_covered else "NOT_COVERED", "calendar_close_minute": close,
+           "calendar_minutes_to_close": round(mtc, 1) if mtc is not None else None}
+    if base.result == "BLOCK":
+        return ControlEvaluation(control_id=base.control_id, result=base.result, reason=base.reason, input=inp)
+    if not is_covered:
+        return ControlEvaluation(control_id="SESSION_POLICY", result="BLOCK", reason=f"the execution calendar ({version}) does not cover {d}: new entries are refused", input=inp)
+    if close is None:
+        return ControlEvaluation(control_id="SESSION_POLICY", result="BLOCK", reason=f"the execution calendar lists {d} as an exchange holiday", input=inp)
+    hhmm = f"{close // 60:02d}:{close % 60:02d}"
+    if mtc is None or mtc <= 0:
+        return ControlEvaluation(control_id="SESSION_POLICY", result="BLOCK", reason=f"the session closed at {hhmm} (execution calendar)", input=inp)
+    if mtc <= near_close_minutes:
+        return ControlEvaluation(control_id="SESSION_POLICY", result="BLOCK", reason=f"within the final {near_close_minutes} minutes of the session (execution calendar close {hhmm})", input=inp)
+    return ControlEvaluation(control_id="SESSION_POLICY", result="PASS", reason=base.reason, input=inp)

@@ -32,6 +32,7 @@
         "test_mda_freeze.py",
         "test_mdb_freeze.py",
         "test_i1_freeze.py",
+        "test_ec1_freeze.py",
         "test_lf1_freeze.py",
         "test_command_center_27f.py",
         "test_compact_28ab.py",
@@ -108,7 +109,8 @@
         "test_data_gate_exits_structure.py",
         "test_data_gate_lifecycle_recovery_fv.py",
         "test_data_gate_lifecycle_store.py",
-        "test_data_gate_lifecycle_writer.py"
+        "test_data_gate_lifecycle_writer.py",
+        "test_ec1_close_cutoff.py"
       ]
     },
     "account": {

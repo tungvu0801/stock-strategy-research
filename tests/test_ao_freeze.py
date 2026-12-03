@@ -626,13 +626,18 @@ def at_base(rel):
     return at(FL.BASE_AO, rel)
 
 
+EC1_MOVED = tuple(sorted(FL.EDITED_EC1 - {"tests/test_ao_freeze.py"}))   # HDR-1 EC-1 (design 7a): its edited files, read at BASE_EC1
+
+
 def now_text(rel):
+    if rel in EC1_MOVED:
+        return at(FL.BASE_EC1, rel)
     return (ROOT / rel).read_text(encoding="utf-8").replace("\r\n", "\n")
 
 
 def changed_files(base):
-    c = set(_git("diff", "--name-only", base).split()) | set(_git("ls-files", "--others", "--exclude-standard").split())
-    return {p for p in c if not p.startswith(SCRATCH) and (ROOT / p).exists()}
+    # HDR-1 EC-1 (design 7a): AO's side is the fixed diff from base to BASE_EC1; the working tree's change set belongs to tests/test_ec1_freeze.py
+    return set(_git("diff", "--name-only", base, FL.BASE_EC1).split())
 
 
 def hunks(rel):
@@ -1332,7 +1337,7 @@ def test_F01A_the_change_set_is_exactly_the_declared_files_and_no_backend_safety
     in_base = set(_git("ls-tree", "-r", "--name-only", FL.BASE_AO).split())
     assert {p for p in changed if p not in in_base} == FL.NEW_AO and {p for p in changed if p in in_base} == FL.EDITED_AO
     assert not FL.NEW_AO & FL.EDITED_AO
-    assert not _git("diff", "--name-only", "--diff-filter=D", FL.BASE_AO).split()
+    assert not _git("diff", "--name-only", "--diff-filter=D", FL.BASE_AO, FL.BASE_EC1).split()
     production = {p for p in FL.EDITED_AO if not p.startswith(("tests/", ".github/"))}
     assert production == set(FL.SEMANTIC_AO) and production <= PROD_ALLOWED_AO, sorted(production ^ set(FL.SEMANTIC_AO))
     assert all(isinstance(v, str) and len(v) > 60 for v in FL.SEMANTIC_AO.values())
@@ -1349,7 +1354,7 @@ def test_F01A_the_change_set_is_exactly_the_declared_files_and_no_backend_safety
     i = base_groups["core"]["files"].index("test_recovery_freeze.py") + 1
     assert sorted(groups["core"]["files"][i:i + len(ao_py)]) == ao_py
     assert groups["core"] == {**base_groups["core"], "files": base_groups["core"]["files"][:i] + groups["core"]["files"][i:i + len(ao_py)] + base_groups["core"]["files"][i:]}
-    assert FL.LEDGER[".github/ci/pytest_groups.json"] == FL.sha(now_text(".github/ci/pytest_groups.json"))
+    assert FL.ledger_at(FL.BASE_EC1)[".github/ci/pytest_groups.json"] == FL.sha(now_text(".github/ci/pytest_groups.json"))   # HDR-1 EC-1 (design 7a): AO's hash against its text, both at BASE_EC1
 
 
 def test_F02A_display_only_no_write_delegated_action_socket_or_advice_in_added_lines_and_only_side_effect_free_reads():
@@ -1511,7 +1516,7 @@ def test_F05A_the_ledger_changes_only_its_declarations_its_two_helpers_and_the_r
     rehashed = {k for k in main_ledger if main_ledger[k] != ledger[k]}
     assert rehashed == {k for k in main_ledger if k in FL.EDITED_AO}, sorted(rehashed ^ {k for k in main_ledger if k in FL.EDITED_AO})
     for rel in rehashed | FL.NEW_LEDGER_AO:
-        assert ledger[rel] == FL.sha(now_text(rel)) == FL.LEDGER[rel], rel
+        assert ledger[rel] == FL.sha(now_text(rel)) == FL.ledger_at(FL.BASE_EC1)[rel], rel   # HDR-1 EC-1 (design 7a): AO's hashes against its texts, both at BASE_EC1
     start = fl.index("\n\nTask AO, the trading terminal UI upgrade (") + 1
     rebuilt = fl.replace(fl[start:fl.index('"""', start)], "", 1)
     rebuilt = rebuilt.replace(rebuilt[rebuilt.index("BASE_AO = "):rebuilt.index("\nLEDGER = {\n") + 1], "", 1)

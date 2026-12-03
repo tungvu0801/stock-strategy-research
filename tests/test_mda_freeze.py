@@ -81,6 +81,13 @@ def at_exec1(rel):
 AO_MOVED = tuple(sorted(FL.EDITED_AO - {"tests/test_mda_freeze.py"}))   # Task AO r2 (design 7a): its edited files, read at BASE_AO (tests/test_ao_freeze.py F06A)
 
 
+EC1_MOVED = tuple(sorted(FL.EDITED_EC1 - {"tests/test_mda_freeze.py"}))   # HDR-1 EC-1 (design 7a): its edited files, read at BASE_EC1
+
+
+def at_ec1(rel):
+    return at(FL.BASE_EC1, rel)
+
+
 def now_text(rel):
     if rel in MDB_MOVED:
         return at_mdb(rel)
@@ -88,6 +95,8 @@ def now_text(rel):
         return at_exec1(rel)
     if rel in AO_MOVED:
         return at(FL.BASE_AO, rel)
+    if rel in EC1_MOVED:
+        return at_ec1(rel)
     return (ROOT / rel).read_text(encoding="utf-8").replace("\r\n", "\n")
 
 
@@ -121,7 +130,8 @@ def test_F01A_the_change_set_is_exactly_the_declared_files_and_no_trading_data_l
     assert subprocess.run(["git", "diff", "--quiet", FL.BASE_MDA, FL.BASE_AO, "--", "frontend"], cwd=ROOT).returncode == 0   # Task AO r2 (design 7a): frontend/ as AO found it; AO's own delta is tests/test_ao_freeze.py F01A's
     assert set(_git("diff", "--name-only", FL.BASE_AO, "--", "frontend").split()) <= FL.NEW_AO | FL.EDITED_AO   # ... and since then only AO's declared files (live)
     assert subprocess.run(["git", "diff", "--quiet", FL.BASE_MDA, FL.BASE_EXEC1, "--", "execution", "autorun"], cwd=ROOT).returncode == 0   # EXEC-P1 C1 (design 7a): as C1 found them
-    assert set(_git("diff", "--name-only", FL.BASE_EXEC1, "--", "execution", "autorun").split()) <= FL.NEW_EXEC1 | FL.EDITED_EXEC1         # ... and since then only C1's declared files
+    assert set(_git("diff", "--name-only", FL.BASE_EXEC1, FL.BASE_EC1, "--", "execution", "autorun").split()) <= FL.NEW_EXEC1 | FL.EDITED_EXEC1         # ... and from then to BASE_EC1 only C1's declared files
+    assert set(_git("diff", "--name-only", FL.BASE_EC1, "--", "execution", "autorun").split()) <= FL.NEW_EC1 | FL.EDITED_EC1                            # HDR-1 EC-1 (design 7a): since BASE_EC1 only EC-1's declared files
     groups, base_groups = json.loads(now_text(".github/ci/pytest_groups.json"))["groups"], json.loads(at_base(".github/ci/pytest_groups.json"))["groups"]
     assert {g: v for g, v in groups.items() if g not in ("core", "research")} == {g: v for g, v in base_groups.items() if g not in ("core", "research")}
     i = base_groups["core"]["files"].index("test_recovery_freeze.py") + 1
