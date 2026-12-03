@@ -187,7 +187,7 @@ def test_F01I_the_change_set_is_exactly_the_declared_files_and_nothing_is_hidden
     assert {p.split("/")[-1] for p in FL.NEW_I1 if p.startswith("tests/test_")} <= listed and "i1_builders.py" not in listed
     assert ledger_exec1()[".github/ci/pytest_groups.json"] == FL.sha(now_text(".github/ci/pytest_groups.json"))   # EXEC-P1 C1: the manifest and its hash, both at BASE_EXEC1
     h = _ci_helper()
-    assert h.problems(h.load()) == [] and sum(len(v["files"]) for v in h.load().values()) == 127 + 6 + len({p for p in FL.NEW_EXEC1 | FL.NEW_B1 | FL.NEW_HDR4A | FL.NEW_HDR4B | FL.NEW_M4A if p.startswith("tests/test_")}) == len(h.discovered())   # + C1's nine, + (b1)'s one, + HDR4A's two, + HDR4B's four, + M4A's two
+    assert h.problems(h.load()) == [] and sum(len(v["files"]) for v in h.load().values()) == 127 + 6 + len({p for p in FL.NEW_EXEC1 | FL.NEW_B1 | FL.NEW_HDR4A | FL.NEW_HDR4B | FL.NEW_M4A | FL.NEW_LF1 if p.startswith("tests/test_")}) == len(h.discovered())   # + C1's nine, + (b1)'s one, + HDR4A's two, + HDR4B's four, + M4A's two, + LF1's three
 
 
 # ============================================================================================================ F02I
@@ -304,7 +304,7 @@ def test_F05I_the_frozen_trees_the_contract_the_v1_hash_mdbs_unedited_files_and_
     for rel, blob in CONTRACT_BLOBS.items():
         assert _git("hash-object", rel).strip() == blob, rel
     md = {p.relative_to(ROOT).as_posix() for p in (ROOT / "md_eval").rglob("*.py")}
-    assert len(md) == 18 and md == {p for p in TMB.REVIEWED_BLOBS_66DEB51A if p.startswith("md_eval/")}
+    assert len(md) == 18 + 2 and md - FL.NEW_LF1 == {p for p in TMB.REVIEWED_BLOBS_66DEB51A if p.startswith("md_eval/")} and md & FL.NEW_LF1 == {"md_eval/precheck.py", "md_eval/robustness.py"}   # + LF1's two
     unedited = {p: b for p, b in TMB.REVIEWED_BLOBS_66DEB51A.items() if p not in FL.EDITED_I1}
     assert len(unedited) == 16 and "tests/md_eval_fixtures.py" in unedited and "tests/test_md_eval_book_costs.py" in unedited
     for rel, blob in sorted(unedited.items()):

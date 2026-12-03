@@ -646,7 +646,7 @@ def test_C07a_aliased_admission_constructors_are_detected():
 
 
 def test_C08_no_md_eval_subpackage_bypasses_X02():
-    assert sorted((ROOT / "md_eval").rglob("*.py")) == sorted((ROOT / "md_eval").glob("*.py")) and len(list((ROOT / "md_eval").glob("*.py"))) == 18
+    assert sorted((ROOT / "md_eval").rglob("*.py")) == sorted((ROOT / "md_eval").glob("*.py")) and len(list((ROOT / "md_eval").glob("*.py"))) == 18 + 2   # + LF1's precheck.py and robustness.py
     trv = ast.parse((ROOT / "tests" / "test_md_eval_registry_verdict.py").read_text(encoding="utf-8"))
     allowed = next(tuple(e.value for e in n.value.elts) for n in trv.body if isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "ALLOWED" for t in n.targets))
     for rel, mods in _edges().items():

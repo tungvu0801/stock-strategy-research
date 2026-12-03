@@ -66,13 +66,18 @@ def at_base(rel):
     return TR.at(FL.BASE_M4A, rel)
 
 
+LF1_MOVED = tuple(sorted(FL.EDITED_LF1 - {"tests/test_m4a_freeze.py"}))   # LF1 r2 (design 7a): its edited files, read at BASE_LF1 (tests/test_lf1_freeze.py F05L)
+
+
 def now_text(rel):
+    if rel in LF1_MOVED:
+        return TR.at(FL.BASE_LF1, rel)
     return (ROOT / rel).read_text(encoding="utf-8").replace("\r\n", "\n")
 
 
 def changed_files(base):
-    c = set(_git("diff", "--name-only", base).split()) | set(_git("ls-files", "--others", "--exclude-standard").split())
-    return {p for p in c if not p.startswith(SCRATCH)}
+    # LF1 r2 (design 7a): M4A's side is the fixed diff from base to BASE_LF1; the working tree's change set belongs to tests/test_lf1_freeze.py
+    return set(_git("diff", "--name-only", base, FL.BASE_LF1).split())
 
 
 def line_ops(rel):
@@ -93,13 +98,13 @@ def test_F01M_the_change_set_is_exactly_the_declared_files_and_nothing_is_hidden
     in_base = set(_git("ls-tree", "-r", "--name-only", FL.BASE_M4A).split())
     assert {p for p in changed if p not in in_base} == FL.NEW_M4A == NEW_FILES_M4A and {p for p in changed if p in in_base} == FL.EDITED_M4A
     assert (len(FL.NEW_M4A), len(FL.EDITED_M4A), len(changed)) == (2, 33, 35)
-    assert not _git("diff", "--name-only", "--diff-filter=D", FL.BASE_M4A).split()
+    assert not _git("diff", "--name-only", "--diff-filter=D", FL.BASE_M4A, FL.BASE_LF1).split()
     assert {p for p in FL.EDITED_M4A if not p.startswith(("tests/", ".github/"))} == PROD_M4A == set(FL.SEMANTIC_M4A)
     assert all(re.match(r"^M4A-P\d\d ", v) and len(v) > 60 for v in FL.SEMANTIC_M4A.values()) and FL.INSTRUMENTATION_M4A == {}
     assert FL.NEW_LEDGER_M4A == {"ppe/replay.py", "tests/test_ppe_56.py"}
     assert {p for p in FL.EDITED_M4A if p.startswith(".github/")} == {CI}
-    assert subprocess.run(["git", "diff", "--quiet", FL.BASE_M4A, "--", *UNCHANGED_M4A], cwd=ROOT).returncode == 0
-    assert not [p for p in _git("ls-files", "--others", "--exclude-standard", "--", *UNCHANGED_M4A).split() if not p.startswith(SCRATCH)]
+    assert subprocess.run(["git", "diff", "--quiet", FL.BASE_M4A, FL.BASE_LF1, "--", *UNCHANGED_M4A], cwd=ROOT).returncode == 0
+    # LF1 r2 (design 7a): untracked files under UNCHANGED_M4A belong to tests/test_lf1_freeze.py F01L, whose change set includes untracked files
     now, base = json.loads(now_text(CI)), json.loads(at_base(CI))
     assert now["_doc"] == base["_doc"] and set(now) == set(base)
     assert {g: v for g, v in now["groups"].items() if g not in CI_NEW_M4A} == {g: v for g, v in base["groups"].items() if g not in CI_NEW_M4A}
@@ -108,10 +113,9 @@ def test_F01M_the_change_set_is_exactly_the_declared_files_and_nothing_is_hidden
         assert i == len(base["groups"][g]["files"]), g                                        # at the end of the group
         assert now["groups"][g] == {**base["groups"][g], "files": base["groups"][g]["files"][:i] + new + base["groups"][g]["files"][i:]}, g
     assert {p.split("/")[-1] for p in FL.NEW_M4A} == {f for _, new in CI_NEW_M4A.values() for f in new}
-    h = TH._ci_helper()
     count = sum(len(v["files"]) for v in base["groups"].values())
-    assert h.problems(h.load()) == [] and sum(len(v["files"]) for v in h.load().values()) == count + 2 == len(h.discovered())
-    assert FL.LEDGER[CI] == FL.sha(now_text(CI))
+    assert sum(len(v["files"]) for v in now["groups"].values()) == count + 2   # LF1 r2 (design 7a): at BASE_LF1; the live helper count is test_i1_freeze.py F01I's
+    assert FL.ledger_at(FL.BASE_LF1)[CI] == FL.sha(now_text(CI))   # LF1 r2 (design 7a): both at BASE_LF1
 
 
 # ============================================================================================================ F02M
@@ -196,7 +200,7 @@ def test_F04M_the_ledger_changes_only_its_m4a_block_and_the_rehashed_entries():
     base_fl, fl = at_base("tests/freeze_ledger.py"), now_text("tests/freeze_ledger.py")
     led = lambda t: t[t.index("\nLEDGER = {\n") + 1:t.index("}\n", t.index("\nLEDGER = {\n")) + 2]  # noqa: E731
     base_ledger, ledger = ast.literal_eval(led(base_fl)[len("LEDGER = "):]), ast.literal_eval(led(fl)[len("LEDGER = "):])
-    assert FL.ledger_at(FL.BASE_M4A) == base_ledger and ledger == FL.LEDGER and set(base_ledger) <= set(ledger)
+    assert FL.ledger_at(FL.BASE_M4A) == base_ledger and ledger == FL.ledger_at(FL.BASE_LF1) and set(base_ledger) <= set(ledger)   # LF1 r2 (design 7a): at BASE_LF1
     assert set(ledger) - set(base_ledger) == FL.NEW_LEDGER_M4A == {"ppe/replay.py", "tests/test_ppe_56.py"}
     for rel in sorted(FL.NEW_LEDGER_M4A):
         assert FL.base_text(rel) == at_base(rel) != now_text(rel), rel                       # unchanged from BASE_68 to BASE_M4A, edited here

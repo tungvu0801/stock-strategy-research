@@ -164,7 +164,7 @@ def test_F02B_the_reused_packages_and_the_reviewed_md_eval_blobs_are_byte_identi
     assert SP.preregistration_hash() == "6c20fdb4f9c093fed0a82c21c642dfceee2cc6d424104390c7c432e3cfa61903"
     assert FL.SEMANTIC_MDB == {} and FL.INSTRUMENTATION_MDB == {} and FL.NEW_LEDGER_MDB == set()
     md = {p.relative_to(ROOT).as_posix() for p in (ROOT / "md_eval").rglob("*.py")}
-    assert md == {p for p in REVIEWED_BLOBS_66DEB51A if p.startswith("md_eval/")} and len(md) == 18, sorted(md ^ {p for p in REVIEWED_BLOBS_66DEB51A if p.startswith("md_eval/")})
+    assert md - FL.NEW_LF1 == {p for p in REVIEWED_BLOBS_66DEB51A if p.startswith("md_eval/")} and len(md) == 18 + 2 and md & FL.NEW_LF1 == {"md_eval/precheck.py", "md_eval/robustness.py"}, sorted(md - FL.NEW_LF1 ^ {p for p in REVIEWED_BLOBS_66DEB51A if p.startswith("md_eval/")})
     assert set(REVIEWED_BLOBS_66DEB51A) | {"tests/test_md_eval_lookahead.py", "tests/test_mdb_freeze.py"} == FL.NEW_MDB
     for rel, blob in sorted(REVIEWED_BLOBS_66DEB51A.items()):
         assert (_git("rev-parse", f"{FL.BASE_I1}:{rel}") if rel in I1_MOVED else _git("hash-object", rel)).strip() == blob, rel                                     # the path (eol filter applies); no -w: nothing is written
