@@ -5322,7 +5322,7 @@ SEMANTIC_TESTS_AO = {
 }
 BASE_EC1 = '654905362d597e40357df08311cda0eedd0bb83a'                                   # the AO r2 commit (the base of HDR-1 EC-1 restaged: the early-close-aware entry cutoff, execution_v8)
 NEW_EC1 = {'tests/test_ec1_close_cutoff.py', 'tests/test_ec1_freeze.py'}                  # HDR-1 EC-1: TE-1..TE-13 (CI execution) and the EC1 freeze pins (CI core)
-EDITED_EC1 = {'.github/ci/pytest_groups.json', 'autorun/calendar.py', 'autorun/session.py', 'execution/__init__.py', 'execution/engine.py', 'tests/freeze_ledger.py', 'tests/test_ao_freeze.py',
+EDITED_EC1 = {'.github/ci/pytest_groups.json', 'autorun/calendar.py', 'autorun/session.py', 'browser_tests/ao_terminal_flows.py', 'execution/__init__.py', 'execution/engine.py', 'tests/freeze_ledger.py', 'tests/test_ao_freeze.py',
               'tests/test_bot_activity_68.py', 'tests/test_bot_position_recovery.py', 'tests/test_chart_empty_state_611fix.py', 'tests/test_decision_flow_610c.py',
               'tests/test_dynamic_universe_610c.py', 'tests/test_engine_health_610d.py', 'tests/test_evidence_gate_541.py', 'tests/test_evidence_refresh_542.py',
               'tests/test_ex06_freeze.py', 'tests/test_forward_paper_610a.py', 'tests/test_gate_freeze.py', 'tests/test_i1_freeze.py', 'tests/test_lf1_freeze.py', 'tests/test_market_intel_70.py', 'tests/test_market_intel_collector_73.py',

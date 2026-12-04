@@ -1010,6 +1010,8 @@ def _keyboard_checks(c, s, mark):
              "const els = [mk(['tv-conn', 'warn'], 'tv-dot'), mk(['tv-skel-bar']), mk(['cc-flash']), mk(['pui-boot-notice'])]; "
              "const r = els.map((e) => getComputedStyle(e).animationName); r.push(getComputedStyle(mk(['tv-price'])).transitionProperty); "
              "for (const d of document.querySelectorAll('[data-ao-probe]')) d.parentNode.removeChild(d); return r; })()")
+    s.b.send("Emulation.setEmulatedMedia", {"features": [{"name": "prefers-reduced-motion", "value": "no-preference"}]})
+    s.pump(0.3)   # the plain reading sets its own preference: a machine with animations off reports reduce
     plain = s.js(probe)
     s.b.send("Emulation.setEmulatedMedia", {"features": [{"name": "prefers-reduced-motion", "value": "reduce"}]})
     s.pump(0.3)

@@ -46,6 +46,8 @@ INIT_15_NEW = ('VERSION = "execution_v8"  # HDR-1 EC-1: the entry SESSION_POLICY
                'uncovered dates and covered holidays; a new 6.10A cohort')
 CAL_7_NEW = "an order by itself: the executor's entry SESSION_POLICY row (HDR-1 EC-1) reads `covered` and `close_minute` and decides, with the broker clock when it is read."
 SESSION_9_NEW = "Recording and arming policy only: new entries stay regular-session only through the executor's SESSION_POLICY control; nothing here"
+HARNESS_K06_NEW = ['    s.b.send("Emulation.setEmulatedMedia", {"features": [{"name": "prefers-reduced-motion", "value": "no-preference"}]})',
+                   '    s.pump(0.3)   # the plain reading sets its own preference: a machine with animations off reports reduce']   # AO-K06 (CI run 47252271665): the plain reading sets no-preference itself
 BLOCKS_EC1 = ("execution/engine.py::entry_session_policy", "execution/engine.py::minutes_to_close", "autorun/calendar.py::covered", "autorun/calendar.py::close_minute")
 PINS_EC1_V8 = {                                                                            # the independent literal (r5 2.3a residual; M-E14): never derived from FL
     "execution/engine.py::entry_session_policy": "64a59559cdfa10e9507ef4d840d886aa6765bc2960baac08dce1b000d0cc2560",
@@ -115,11 +117,14 @@ def test_F01E_the_change_set_is_exactly_the_declared_files_with_no_deletion_and_
     assert changed == FL.NEW_EC1 | FL.EDITED_EC1, {"unexpected": sorted(changed - FL.NEW_EC1 - FL.EDITED_EC1), "missing": sorted((FL.NEW_EC1 | FL.EDITED_EC1) - changed)}
     in_base = set(_git("ls-tree", "-r", "--name-only", FL.BASE_EC1).split())
     assert {p for p in changed if p not in in_base} == FL.NEW_EC1 == {"tests/test_ec1_close_cutoff.py", "tests/test_ec1_freeze.py"}
-    assert {p for p in changed if p in in_base} == FL.EDITED_EC1 and len(FL.EDITED_EC1) == 41
+    assert {p for p in changed if p in in_base} == FL.EDITED_EC1 and len(FL.EDITED_EC1) == 42
     assert {"tests/test_dynamic_universe_610c.py", "tests/test_ex06_freeze.py"} <= FL.EDITED_EC1                      # task r6: migration (a) and K2b
     assert not _git("diff", "--name-only", "--diff-filter=D", FL.BASE_EC1).split()
     assert TI.hidden_files(("execution", "autorun", "tests")) == set() and not [(rel, l) for rel in sorted(changed) for base in [set(at_base(rel).splitlines()) if rel in in_base else set()] for l in now_text(rel).splitlines() if l not in base and re.match(r"^\s*(#|//|<!--)\s*(>>>|<<<) ", l)]   # fix2 M-2: EX-06 F01X's marker rule, re-asserted on the live files (the R1 takeover of K2b)
-    assert {p for p in FL.EDITED_EC1 if not p.startswith(("tests/", ".github/"))} == PROD_EC1 == set(FL.SEMANTIC_EC1)
+    assert {p for p in FL.EDITED_EC1 if not p.startswith(("tests/", ".github/", "browser_tests/"))} == PROD_EC1 == set(FL.SEMANTIC_EC1)
+    assert {p for p in FL.EDITED_EC1 if p.startswith("browser_tests/")} == {"browser_tests/ao_terminal_flows.py"}
+    base, now, ops = _ops("browser_tests/ao_terminal_flows.py")                                  # exactly the two declared lines are inserted, nothing else changes
+    assert ops == [(1012, 1012, 1012, 1014)] and now[1012:1014] == HARNESS_K06_NEW, ops
     assert {p for p in FL.EDITED_EC1 if p.startswith(".github/")} == {".github/ci/pytest_groups.json"} and "autorun/__init__.py" not in FL.EDITED_EC1
     assert FL.INSTRUMENTATION_EC1 == {} and FL.NEW_LEDGER_EC1 == set()
     assert all(len(v) > 60 and "no behaviour change" not in v for v in FL.SEMANTIC_EC1.values())
