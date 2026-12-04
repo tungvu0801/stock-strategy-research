@@ -409,3 +409,171 @@ button.pui-seg.pui-bar-stop { font-weight: 700; }
                    background: #fff3f3; color: #5d1010; font: 13px/1.45 system-ui, sans-serif; }
 .pui-boot-notice code { display: block; margin: 6px 0; }
 @keyframes pui-boot-show { to { visibility: visible; } }
+/* Task AO M1 (AO-3): the executor's own latest result above the page's pre-check on the TRADE Agent card, and the Trade Review card's line naming an entry
+   intent Paper Auto recorded from the proposal (product_ui.js, display only) */
+.ao-exec-latest { margin: 6px 0 2px; padding-left: 6px; border-left: 3px solid var(--accent); }
+#tv-proposal .ao-prop-link { font-size: 12px; margin: 4px 0; color: var(--amber); }
+/* Task AO M2a (AO-1, AO-5): the status bar stays in view in every section (Emergency Stop and the PAPER · MARKET · SYSTEM · AUTO segments), with its market
+   feed and ENGINE cues and its messages on a line of their own; the reason beside a disabled Risk card control; the Risk card's daily-loss line and stop and pause metadata;
+   on screens 1920 px and wider, the ACTIVITY panel in two columns and wider POSITIONS cards. Display only: nothing here hides, disables or shrinks anything */
+.pui-status { position: sticky; top: 0; z-index: 30; }
+/* one reserved width for each item before the Emergency Stop (the four segments, FEED, ENGINE), each holding the longest text that item can show (measured at
+   12 px: upper-case bold about 7.6 px a character, the mixed-case cues about 6 px, plus the pill), so the bar's line breaks depend on the window width alone:
+   a read landing, a feed or engine change or a section switch moves neither the Stop nor the section buttons (AO-L15). Never wider than the bar */
+.pui-status [data-pui-seg="paper"] { min-width: 13.5em; justify-content: center; }
+.pui-status [data-pui-seg="market"] { min-width: 12.5em; justify-content: center; }
+.pui-status [data-pui-seg="system"] { min-width: min(24em, 100%); justify-content: center; }
+.pui-status [data-pui-seg="auto"] { min-width: 9em; justify-content: center; }
+.ao-feed, .ao-engine { font-weight: 600; justify-content: center; }
+.ao-feed { min-width: 16em; }
+.ao-engine { min-width: min(31.5em, 100%); }   /* holds "ENGINE · last known <the longest condition> +1 · HH:MM UTC" (an old read says so in its text) */
+/* a line break before the bar's messages (J-04's outcome lines and fallback, AO's own lines, the paused and partial notes): a message never shares the
+   Emergency Stop's line, so its arrival never moves the Stop; the bar grows by that line while it shows */
+.ao-bar-break { flex-basis: 100%; }
+/* a short viewport (a landscape phone, heavy zoom): the bar scrolls with the page as on main, so a bar taller than the screen never keeps the Emergency Stop
+   or its confirmation out of reach (design section 6, D-M2-5) */
+@media (max-height: 480px) {
+  .pui-status { position: static; }
+}
+/* above 480 px of height, where the bar is sticky: a bar taller than the viewport (a narrow window with the Stop's confirmation open, the NOT confirmed
+   fallback or a message line) scrolls inside itself, so "Confirm Emergency Stop" can always be brought into view (Final Review m2a2 L-3, m2a3 L-6, design
+   section 6, D-M2-5). While it overflows, part of the bar (the Stop included) can be scrolled out of the bar's own view; a scrollbar gutter is kept so a
+   classic scrollbar appearing does not re-wrap the bar. Below 481 px the bar is static (the rule above) and not capped */
+@media (min-height: 481px) {
+  .pui-status { max-height: 100vh; max-height: 100dvh; overflow-y: auto; scrollbar-gutter: stable; }
+}
+.ao-ctl-why { display: block; margin-top: 2px; font-size: 11px; color: var(--text-dim); }
+.ao-risk-meta { margin-top: 6px; display: flex; flex-direction: column; gap: 2px; }
+.ao-meter { width: 120px; height: 8px; vertical-align: middle; }
+@media (min-width: 1920px) {
+  #pui-activity > .pui-timeline { display: inline-block; vertical-align: top; width: 66%; }
+  #pui-activity > .pui-validation { display: inline-block; vertical-align: top; width: 31%; margin-left: 2%; }
+  #pui-positions .pui-grid { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+}
+/* Task AO M2b (AO-8): a visible focus ring on the shell's controls (outline only: nothing moves), reduced motion for the pulse, shimmer and flash
+   animations and the two transitions (never a universal selector: the no-script notice's reveal is an animation), 44 px touch targets for the section
+   buttons below 600 px, and the legacy header pill's "Live · …" state (class ok), which contradicts the paper-only policy line, hidden in the product shell;
+   its error states ("Backend unreachable", "Alpaca API key not configured", class error) stay shown (m2bf FR-L-6) */
+.ao-pos-open { margin-top: 6px; }
+body.pui #pui-status :focus-visible, body.pui #pui-nav :focus-visible, body.pui #pui-cards :focus-visible, body.pui #pui-positions :focus-visible, body.pui #pui-activity :focus-visible, body.pui #pui-more :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .tv-conn.warn .tv-dot, .tv-skel-bar, .cc-flash { animation: none; }
+  .tv-price, .bt-bar span { transition: none; }
+}
+@media (max-width: 599px) {
+  #pui-nav [data-pui-nav] { min-height: 44px; }
+}
+body.pui #status-pill.ok { display: none; }
+/* FR-7: where the bar is sticky it stays above the legacy detail modal (the Emergency Stop stays reachable while it is open); the modal's box starts below
+   the lowest point the bar reaches (--ao-bar-bottom, set by product_ui.js from each bar render) and its content fits the rest, so its close button is
+   never under the bar */
+@media (min-height: 481px) {
+  body.pui #detail-modal { padding-top: var(--ao-bar-bottom, 0px); }
+  body.pui #detail-modal .modal-content { max-height: min(80vh, calc(100vh - var(--ao-bar-bottom, 0px) - 24px)); }
+}
+/* FR-7 (AO-K09, the first M2b harness): the modal has no z-index of its own (style.css), so positioned page content with a z-index of its own (which
+   element was not recorded; AO-K09 now names it) painted over its close button once the page scrolled. 29 puts it above page content and below the bar (30, the Emergency Stop stays above
+   it) and the toast (50) */
+body.pui #detail-modal { z-index: 29; }
+/* Task AO M2c (AO-8b): the "Keyboard help" button at the end of the section bar (in every section, unlike .pui-tools, which only TRADE shows) and its
+   panel, inline directly after the section bar with no position and no z-index, so the sticky status bar (z-index 30) and its Emergency Stop always
+   paint above it. No animation and no transition (reduced motion holds as is); closed by its hidden attribute alone (no display rule here); long words
+   wrap, so 390 px gets no horizontal scroll */
+.ao-help-tool { align-self: center; margin-left: 14px; padding: 8px 0; }
+.ao-help { margin: 8px 20px; padding: 10px 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-panel); font-size: 13px; overflow-wrap: anywhere; }
+.ao-help .ao-help-title { margin: 0 0 4px; font-size: 15px; }
+.ao-help .ao-help-close { font-size: 13px; }
+.ao-help .ao-help-sub { margin: 10px 0 4px; font-size: 13px; }
+.ao-help .ao-help-keys { margin: 0; }
+.ao-help .ao-help-key { margin-top: 6px; font-weight: 700; }
+.ao-help .ao-help-does { margin: 0 0 0 16px; }
+.ao-help .ao-help-ignored { margin: 0 0 0 16px; color: var(--text-dim); font-size: 12px; }
+.ao-help .ao-help-focus { margin: 0; padding-left: 18px; }
+.ao-help .ao-help-safety { margin: 4px 0 0; font-weight: 600; }
+body.pui .ao-help:focus-visible, body.pui .ao-help :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 599px) {
+  .ao-help-tool .ao-help-btn { min-height: 44px; }
+  .ao-help { margin: 8px 12px; }
+}
+/* Task AO P1 (Chart and Trade Layout, D-1 to D-16): the chart header with its timeframe selector, the OHLCV legend and the state overlay inside the chart
+   frame (below the sticky bar's z-index 30), in every TRADE layout; then the default layout's chart-first workspace: a grid over Trader View's own children
+   with #pui-cards re-hosted by display: contents (no node moves, so the pinned '#pui-cards + #pui-bot-activity' holds); at 1101 px and wider the Risk card first in the rail
+   (D-1) then Position and the Agent card under the chart (H1b: the widest card); at 1100 px and below and in Expand one column below the chart: Risk, Agent, Position (owner, m3p1b F1); Bot Activity and Decision Flow below, a fixed chart frame (never while main's own compact empty state shows: those rules are
+   untouched), the folded watchlist at 1101-1499 px and Expand (D-6: the cards move below the chart, nothing is hidden but the watchlist; its button only in
+   the default layout, F4). View details keeps the Stage 5.5 layout (D-8). The visual order differs from the DOM and tab order (D-10, documented) */
+.ao-chart-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-height: 32px; margin: 0 0 6px; font-size: 12px; }
+.ao-chart-title { font-size: 13px; font-weight: 700; white-space: nowrap; }
+.ao-chart-src { font-size: 11px; font-weight: 700; padding: 2px 8px; border: 1px solid var(--border); border-radius: 6px; white-space: nowrap; color: var(--text-dim); }
+.ao-chart-pw { font-size: 11px; font-weight: 700; padding: 2px 8px; border: 1px solid var(--amber); border-radius: 6px; white-space: nowrap; color: var(--amber); }
+.ao-chart-fresh { flex: 1 1 12em; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text-dim); }
+.ao-chart-fresh.ao-stale { color: var(--amber); font-weight: 700; }
+.ao-tf { display: inline-flex; gap: 2px; }
+.ao-tf-btn { min-width: 38px; min-height: 28px; padding: 2px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-card); color: var(--text-dim); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.ao-tf-btn.ao-on { color: var(--text); border-color: var(--accent); background: rgba(88, 166, 255, .12); }
+.ao-chart-tool { min-height: 28px; padding: 2px 8px; border: 1px solid var(--border); border-radius: 6px; background: transparent; color: var(--text); font: inherit; font-size: 12px; cursor: pointer; }
+.ao-chart-tool:disabled { opacity: .55; cursor: default; }
+.ao-chart-wl { display: none; }
+.ao-chart-legend { position: absolute; left: 8px; top: 6px; right: 72px; z-index: 3; pointer-events: none; font-size: 11px; line-height: 1.45; color: var(--text); font-variant-numeric: tabular-nums; }
+.ao-chart-legend .ao-leg-cov { color: var(--text-dim); }
+.ao-chart-state { position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 16px; text-align: center; background: rgba(13, 17, 23, .92); }
+.ao-chart-state .ao-chart-state-t { margin: 0; font-size: 15px; }
+.ao-chart-state .ao-chart-state-p { margin: 0; max-width: 520px; font-size: 13px; color: var(--text-dim); }
+body.pui .ao-chart-head .ao-tf-btn:focus-visible, body.pui .ao-chart-head .ao-chart-tool:focus-visible, body.pui .ao-chart-state .ao-chart-tool:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ao-chart-head .ao-off, .ao-chart-legend.ao-off, .ao-chart-state.ao-off, .ao-chart-state .ao-off { display: none; }
+body.pui.pui-collapsed #tab-trader .tv { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "top" "focus" "chart" "risk" "agent" "position" "bot" "dec"; gap: 10px; align-items: start; }
+body.pui.pui-collapsed #tab-trader .tv > * { grid-column: 1 / -1; }
+body.pui.pui-collapsed #tab-trader .tv > .tv-top { grid-area: top; }
+body.pui.pui-collapsed #tab-trader .tv > .tv-grid { grid-area: chart; height: auto; }
+body.pui.pui-collapsed #tab-trader .tv > #pui-bot-activity { grid-area: bot; }
+body.pui.pui-collapsed #tab-trader .tv > #pui-decision { grid-area: dec; }
+body.pui.pui-collapsed #pui-cards { display: contents; }
+body.pui.pui-collapsed #pui-cards > .pui-focus { grid-area: focus; }
+body.pui.pui-collapsed #pui-cards > .pui-card.risk { grid-area: risk; }
+body.pui.pui-collapsed #pui-cards > .pui-card.agent { grid-area: agent; }
+body.pui.pui-collapsed #pui-cards > .pui-card.position { grid-area: position; }
+body.pui.pui-collapsed:not(.pui-chart-empty) .tv-chart-wrap { flex: 0 0 auto; height: clamp(420px, 62vh, 820px); }
+body.pui.pui-collapsed .tv-quote > .tv-ba:has(> #tv-candle) { display: none; }
+@media (max-width: 1100px) {
+  body.pui.pui-collapsed .tv-grid > .tv-center { order: -1; }
+}
+@media (min-width: 1101px) {
+  body.pui.pui-collapsed #tab-trader .tv { grid-template-columns: minmax(0, 1fr) 360px; grid-template-rows: auto auto auto auto 1fr auto auto auto; grid-template-areas: "top top" "focus focus" "chart risk" "chart position" "chart ." "agent ." "bot bot" "dec dec"; }
+  body.pui.pui-collapsed:not(.ao-wl-open) .tv-grid { grid-template-columns: minmax(0, 1fr); }
+  body.pui.pui-collapsed:not(.ao-wl-open) .tv-left { display: none; }
+  body.pui.pui-collapsed .ao-chart-wl { display: inline-block; }
+}
+@media (min-width: 1500px) {
+  body.pui.pui-collapsed #tab-trader .tv { grid-template-columns: minmax(0, 1fr) 400px; }
+  body.pui.pui-collapsed:not(.ao-wl-open) .tv-grid { grid-template-columns: 200px minmax(0, 1fr); }
+  body.pui.pui-collapsed:not(.ao-wl-open) .tv-left { display: block; }
+  body.pui.pui-collapsed .ao-chart-wl { display: none; }
+}
+body.pui.pui-collapsed.ao-expanded #tab-trader .tv { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: "top" "focus" "chart" "risk" "agent" "position" "bot" "dec"; }
+body.pui.pui-collapsed.ao-expanded .tv-grid { grid-template-columns: minmax(0, 1fr); }
+body.pui.pui-collapsed.ao-expanded .tv-left { display: none; }
+body.pui.pui-collapsed.ao-expanded .ao-chart-wl { display: none; }
+body.pui:not(.pui-collapsed) .ao-chart-exp { display: none; }
+/* Task AO P2 (portfolio overview, OD-P2-1 to OD-P2-8): AO's own section #ao-pf, directly before main's POSITIONS blocks: the sources strip (its cards wrap:
+   four across on a wide screen, one per row below 600 px), the money summary, the four ownership tables (main's .pui-acct-table scrolls inside itself, so
+   the page never scrolls sideways) and the exposure folds. In-flow content only: no position, no z-index, no negative margin, nothing hidden, so the sticky
+   status bar and its Emergency Stop always paint above it; long words wrap */
+body.pui .ao-pf { overflow-wrap: anywhere; }
+body.pui .ao-pf .ao-pf-head { margin: 0 0 2px; }
+body.pui .ao-pf .ao-pf-note { margin: 0 0 8px; }
+body.pui .ao-pf .ao-pf-srcs { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 10px; }
+body.pui .ao-pf .ao-pf-src { flex: 1 1 14em; min-width: 0; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-card); font-size: 12px; }
+body.pui .ao-pf .ao-pf-src.ao-pf-tone-warn { border-color: var(--amber); }
+body.pui .ao-pf .ao-pf-src.ao-pf-tone-err { border-color: var(--red); }
+body.pui .ao-pf .ao-pf-src-t { display: block; margin: 0 0 2px; }
+body.pui .ao-pf .ao-pf-line { margin: 2px 0; }
+body.pui .ao-pf .ao-pf-h { margin: 14px 0 4px; font-size: 13px; }
+body.pui .ao-pf .ao-pf-kv { margin: 0 0 6px; }
+body.pui .ao-pf .ao-pf-table { max-width: 100%; }
+body.pui .ao-pf .ao-pf-fold { margin: 6px 0; }
+body.pui .ao-pf .ao-pf-sum { cursor: pointer; font-size: 12px; font-weight: 700; }
+body.pui .ao-pf .ao-pf-sum:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+body.pui .ao-pf .ao-pf-warns { margin: 4px 0; padding-left: 18px; font-size: 12px; }
+body.pui .ao-pf .ao-pf-foot { margin: 10px 0 0; }
+@media (max-width: 599px) {
+  body.pui .ao-pf .ao-pf-src { flex-basis: 100%; }
+}

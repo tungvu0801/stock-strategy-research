@@ -193,7 +193,7 @@ test("the cycle: ten items, the summary reads the outcome, New York time with UT
   const t = text(h);
   for (const s of ["Cycle 2026-10-27 15:59:03 ET · 19:59:03 UTC SE-20261027T195903Z", "Market Regular session NYSE (holiday-aware static calendar)", "Tickers scanned 5", "Candidate setups 3",
                    "Decisions READY 1 SKIPPED 1 BLOCKED 1 WATCHING 1 WAIT 1", "Risk gate Trading allowed startup check READY · reconciliation healthy · gate read 15:59:00 ET",
-                   "Paper Auto ON · Paper Auto · since 09:35:00 ET Auto-run policy (current setting): Manual arm · starts in Monitor only", "Executor 2 runs (RUN 2) · 15:59:10 ET → 15:59:40 ET", "Orders 1 order intent · 1 submitted",
+                   "Paper Auto ON · Paper Auto · since 09:35:00 ET Auto-run policy (current setting): Manual arm · starts in Monitor only", "Executor 2 runs (RUN 2) · 15:59:10 ET → 15:59:40 ET", "Orders 1 order intent · 1 send attempt recorded",
                    "Outcome 1 order intent created (MU). Closest to READY: MU · READY · every check met", "Tickers (5)",
                    "Universe: dynamic universe OFF · live coverage 5 symbols (watchlist.txt) · core list 79 · Inactive. The live watchlist is unchanged. Activation is a later stage. " +
                    "A read-only projection of persisted rows. Times are New York (ET) with UTC.", "(0 broker calls)"]) assert.ok(t.includes(s), s);
@@ -214,7 +214,7 @@ test("the cycle: ten items, the summary reads the outcome, New York time with UT
 test("history: the day counts and details, the cycles newest first (a time reconstructs its cycle below), more cycles said, an empty day points to the latest one", () => {
   const m = PUI.decisionHistoryModel(H, null);
   assert.deepEqual(m.strip.map((x) => [x.label, x.value]), [["Cycles", "390"], ["Evaluations", "4156"], ["Tickers", "5"], ["READY transitions", "1"], ["WATCH transitions", "2"],
-    ["Skipped · Paper Auto OFF", "2"], ["Skipped · entry limit", "1"], ["Blocked", "3"], ["Order intents", "1"], ["Orders", "1"], ["Fills", "1"]]);
+    ["Skipped · Paper Auto OFF", "2"], ["Skipped · entry limit", "1"], ["Blocked", "3"], ["Order intents", "1"], ["Send attempts", "1"], ["Fills", "1"]]);
   const h = PUI.decisionHistoryHtml(m, { cycles: true }, SEL, { SNDK: true });
   const t = text(h);
   for (const s of ["Trading date 2026-10-27 (America/New_York)", "Off-cycle evaluations 251", "READY evaluations 3", "Skipped (Paper Auto OFF) basis READY evaluations while Paper Auto was OFF",

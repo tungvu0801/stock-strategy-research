@@ -74,9 +74,31 @@ def at_exec1(rel):
     return run.stdout.decode("utf-8").replace("\r\n", "\n")
 
 
+AO_MOVED = tuple(sorted(FL.EDITED_AO - {"tests/test_ex06_freeze.py"}))   # Task AO r2 (design 7a): its edited files, read at BASE_AO (tests/test_ao_freeze.py F06A)
+
+
+def at_ao(rel):
+    run = subprocess.run(["git", "show", f"{FL.BASE_AO}:{rel}"], cwd=ROOT, capture_output=True)
+    assert run.returncode == 0, f"{rel} is not in {FL.BASE_AO} (fetch-depth 0 is required)"
+    return run.stdout.decode("utf-8").replace("\r\n", "\n")
+
+
+EC1_MOVED = tuple(sorted(FL.EDITED_EC1 - {"tests/test_ex06_freeze.py"}))   # HDR-1 EC-1 (design 7a): its edited files, read at BASE_EC1
+
+
+def at_ec1(rel):
+    run = subprocess.run(["git", "show", f"{FL.BASE_EC1}:{rel}"], cwd=ROOT, capture_output=True)
+    assert run.returncode == 0, f"{rel} is not in {FL.BASE_EC1} (fetch-depth 0 is required)"
+    return run.stdout.decode("utf-8").replace("\r\n", "\n")
+
+
 def now_text(rel):
     if rel in EXEC1_MOVED:
         return at_exec1(rel)
+    if rel in AO_MOVED:
+        return at_ao(rel)
+    if rel in EC1_MOVED:
+        return at_ec1(rel)
     return (ROOT / rel).read_text(encoding="utf-8").replace("\r\n", "\n")
 
 
@@ -179,7 +201,7 @@ def test_F03X_every_bookkeeping_edit_is_pinned_exactly_and_the_ledger_changes_on
     rebuilt = rebuilt.replace(rebuilt[rebuilt.index("\n\ndef pre_ex06("):rebuilt.index("\n\ndef unchanged(")], "", 1)
     rebuilt = rebuilt.replace(led(rebuilt), led(main_fl), 1)
     assert rebuilt == main_fl                                                                 # the paragraph, one line, the declarations, two helpers and the ledger
-    assert set(FL.LEDGER) - set(main_ledger) == FL.NEW_LEDGER_EX06 | FL.NEW_LEDGER_XSS01 | FL.NEW_LEDGER_PANEL | FL.NEW_LEDGER_J04 | FL.NEW_LEDGER_GATE | FL.NEW_LEDGER_REC | FL.NEW_LEDGER_MDA and set(main_ledger) <= set(FL.LEDGER)   # XSS-01, the panel, J-04: their registrations are their own pins
+    assert set(FL.LEDGER) - set(main_ledger) == FL.NEW_LEDGER_EX06 | FL.NEW_LEDGER_XSS01 | FL.NEW_LEDGER_PANEL | FL.NEW_LEDGER_J04 | FL.NEW_LEDGER_GATE | FL.NEW_LEDGER_REC | FL.NEW_LEDGER_MDA | FL.NEW_LEDGER_M4A and set(main_ledger) <= set(FL.LEDGER)   # XSS-01, the panel, J-04: their registrations are their own pins
     ex06_ledger = ast.literal_eval(led(fl)[len("LEDGER = "):])                                # risk controls panel (design 7a): the ledger as PR #55 left it; later re-hashes are their stages' own pins
     assert {k for k in main_ledger if main_ledger[k] != ex06_ledger[k]} == FL.EDITED_EX06 & set(main_ledger)
     for rel in sorted(FL.NEW_LEDGER_EX06):

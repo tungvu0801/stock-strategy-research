@@ -122,11 +122,16 @@ def at_exec1(rel):
     return at(FL.BASE_EXEC1, rel)
 
 
+AO_MOVED = tuple(sorted(FL.EDITED_AO - {"tests/test_mdb_freeze.py"}))   # Task AO r2 (design 7a): its edited files, read at BASE_AO (tests/test_ao_freeze.py F06A)
+
+
 def now_text(rel):
     if rel in I1_MOVED:
         return at_i1(rel)
     if rel in EXEC1_MOVED:
         return at_exec1(rel)
+    if rel in AO_MOVED:
+        return at(FL.BASE_AO, rel)
     return (ROOT / rel).read_text(encoding="utf-8").replace("\r\n", "\n")
 
 
@@ -158,13 +163,14 @@ def test_F01B_the_change_set_is_exactly_the_declared_files_and_no_production_fil
 def test_F02B_the_reused_packages_and_the_reviewed_md_eval_blobs_are_byte_identical_and_nothing_semantic_is_declared():
     assert subprocess.run(["git", "diff", "--quiet", FL.BASE_MDB, "--", *REUSED_UNCHANGED, "config.py", "api", "safety", "data"], cwd=ROOT).returncode == 0
     assert subprocess.run(["git", "diff", "--quiet", FL.BASE_MDB, FL.BASE_EXEC1, "--", "execution"], cwd=ROOT).returncode == 0   # EXEC-P1 C1 (design 7a): execution/ as C1 found it
-    assert set(_git("diff", "--name-only", FL.BASE_EXEC1, "--", "execution").split()) <= FL.NEW_EXEC1 | FL.EDITED_EXEC1          # ... and since then only C1's declared files
+    assert set(_git("diff", "--name-only", FL.BASE_EXEC1, FL.BASE_EC1, "--", "execution").split()) <= FL.NEW_EXEC1 | FL.EDITED_EXEC1          # ... and from then to BASE_EC1 only C1's declared files
+    assert set(_git("diff", "--name-only", FL.BASE_EC1, "--", "execution").split()) <= FL.NEW_EC1 | FL.EDITED_EC1                             # HDR-1 EC-1 (design 7a): since BASE_EC1 only EC-1's declared files
     assert not [p for p in _git("ls-files", "--others", "--exclude-standard", "--", *REUSED_UNCHANGED).split() if not p.startswith(SCRATCH)]
     import swing_pullback as SP
     assert SP.preregistration_hash() == "6c20fdb4f9c093fed0a82c21c642dfceee2cc6d424104390c7c432e3cfa61903"
     assert FL.SEMANTIC_MDB == {} and FL.INSTRUMENTATION_MDB == {} and FL.NEW_LEDGER_MDB == set()
     md = {p.relative_to(ROOT).as_posix() for p in (ROOT / "md_eval").rglob("*.py")}
-    assert md == {p for p in REVIEWED_BLOBS_66DEB51A if p.startswith("md_eval/")} and len(md) == 18, sorted(md ^ {p for p in REVIEWED_BLOBS_66DEB51A if p.startswith("md_eval/")})
+    assert md - FL.NEW_LF1 == {p for p in REVIEWED_BLOBS_66DEB51A if p.startswith("md_eval/")} and len(md) == 18 + 2 and md & FL.NEW_LF1 == {"md_eval/precheck.py", "md_eval/robustness.py"}, sorted(md - FL.NEW_LF1 ^ {p for p in REVIEWED_BLOBS_66DEB51A if p.startswith("md_eval/")})
     assert set(REVIEWED_BLOBS_66DEB51A) | {"tests/test_md_eval_lookahead.py", "tests/test_mdb_freeze.py"} == FL.NEW_MDB
     for rel, blob in sorted(REVIEWED_BLOBS_66DEB51A.items()):
         assert (_git("rev-parse", f"{FL.BASE_I1}:{rel}") if rel in I1_MOVED else _git("hash-object", rel)).strip() == blob, rel                                     # the path (eol filter applies); no -w: nothing is written

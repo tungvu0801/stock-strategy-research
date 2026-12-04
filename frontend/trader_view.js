@@ -111,6 +111,7 @@
   }
 
   // ---------------------------------------------------------------- chart --------------------------------------------------
+  const aoChart = { view: null, after: null, shown: null, first: null, n: 0, xhair: false };   // Task AO P1: the timeframe view product_ui.js attaches (none: main's 1-minute chart)
   function setupChart() {
     const el = $("tv-chart"), cv = $("tv-fallback");
     const LW = window.LightweightCharts;
@@ -124,7 +125,7 @@
       st.series = st.chart.addCandlestickSeries({ upColor: "#3fb950", downColor: "#f85149", borderVisible: false, wickUpColor: "#3fb950", wickDownColor: "#f85149" });
       st.volume = st.chart.addHistogramSeries({ priceFormat: { type: "volume" }, priceScaleId: "vol" });
       st.chart.priceScale("vol").applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } });
-      $("tv-footnote").textContent = "Chart: TradingView Lightweight Charts v4.2.3 served locally (frontend/vendor, Apache-2.0). 1-minute candles; volume below.";
+      $("tv-footnote").textContent = "Chart: TradingView Lightweight Charts v4.2.3 served locally (frontend/vendor, Apache-2.0). Candles are built from 1-minute bars; volume below.";
     } else {
       st.fallback = cv; cv.classList.remove("tv-hidden"); el.classList.add("tv-hidden");
       $("tv-footnote").textContent = "Chart library not loaded — plain canvas fallback (last 60 candles).";
@@ -139,8 +140,10 @@
   }
   function setCandles(list) {
     st.haveHistory = list.length > 0;
-    if (st.series) { st.series.setData(list.map(bar)); st.volume.setData(list.map(vol)); if (list.length) st.chart.timeScale().scrollToRealTime(); }
-    else drawFallback(list);
+    const aoBars = aoViewOf(list);                                             // Task AO P1: the timeframe's bars (main's minutes while no view is attached)
+    if (st.series) { st.series.setData(aoBars.map(bar)); st.volume.setData(aoBars.map(vol)); if (aoBars.length) { if (aoChart.view) st.chart.timeScale().fitContent(); else st.chart.timeScale().scrollToRealTime(); } }
+    else drawFallback(aoBars);
+    aoPainted(aoBars);
     if (list.length) renderCandleLabel(list[list.length - 1]); else $("tv-candle").textContent = "—";
     chartNote();
   }
@@ -152,8 +155,32 @@
     else return;                                                            // older than the chart's last bar: ignore
     st.candles.set(st.active, list);
     if (!st.haveHistory) { setCandles(list); return; }
-    if (st.series) { st.series.update(bar(c)); st.volume.update(vol(c)); } else drawFallback(list);
+    if (aoChart.view) aoLive(list);                                            // Task AO P1: 1H / 1D as is, 1W into its bucket, 6M / 1Y draw nothing
+    else if (st.series) { st.series.update(bar(c)); st.volume.update(vol(c)); } else drawFallback(list);
     renderCandleLabel(c);
+  }
+  // Task AO P1: the attached timeframe view (product_ui.js) decides what the chart draws. A view that throws or answers anything but a list draws nothing,
+  // never main's minutes under another timeframe's label
+  function aoViewOf(list) {
+    if (!aoChart.view) return list;
+    try { const aoOut = aoChart.view(list, st.active); return Array.isArray(aoOut) ? aoOut : []; } catch (aoE) { return []; }
+  }
+  // Task AO P1: a live candle under a view: the view's last bar is updated in place, or one new bar follows the last one drawn; anything else redraws
+  // the view's bars (no scroll)
+  function aoLive(list) {
+    const aoBars = aoViewOf(list), aoN = aoBars.length, aoLast = aoN ? aoBars[aoN - 1] : null, aoPrev = aoN > 1 ? aoBars[aoN - 2] : null;
+    const aoSame = !!aoLast && aoChart.shown != null && aoBars[0].time === aoChart.first &&
+      ((aoN === aoChart.n && aoLast.time === aoChart.shown) || (aoN === aoChart.n + 1 && !!aoPrev && aoPrev.time === aoChart.shown));
+    if (st.series && aoSame) {
+      if (aoLast.time !== aoChart.shown) { st.series.update(bar(aoPrev)); st.volume.update(vol(aoPrev)); }
+      st.series.update(bar(aoLast)); st.volume.update(vol(aoLast));
+    } else if (st.series) { if (aoN || aoChart.n) { st.series.setData(aoBars.map(bar)); st.volume.setData(aoBars.map(vol)); } }
+    else drawFallback(aoBars);
+    aoPainted(aoBars);
+  }
+  function aoPainted(aoBars) {
+    aoChart.n = aoBars.length; aoChart.shown = aoBars.length ? aoBars[aoBars.length - 1].time : null; aoChart.first = aoBars.length ? aoBars[0].time : null;
+    if (aoChart.after) { try { aoChart.after(aoBars, st.active); } catch (aoE) { /* display only */ } }
   }
   function drawFallback(list) {
     const cv = st.fallback; if (!cv) return;
@@ -466,6 +493,24 @@
   }
   document.querySelectorAll(".tab-btn").forEach((b) => b.addEventListener("click", () => { if (b.dataset.tab === "trader") activate(); else deactivate(); }));
   if (tabEl.classList.contains("active")) activate();
+  // Task AO P1: product_ui.js attaches its timeframe view: view(minutes, symbol) gives the bars to draw, after(bars, symbol) runs after each paint,
+  // crosshair(time) gets the hovered bar's time only (no chart object leaves this file), timeFormat(time, kind) labels the axis and the crosshair; one redraw
+  function aoAttach(aoO) {
+    const aoX = aoO && typeof aoO === "object" ? aoO : {};
+    aoChart.view = typeof aoX.view === "function" ? aoX.view : null;
+    aoChart.after = typeof aoX.after === "function" ? aoX.after : null;
+    if (st.chart && !aoChart.xhair && typeof aoX.crosshair === "function") {
+      const aoFn = aoX.crosshair;
+      aoChart.xhair = true;
+      st.chart.subscribeCrosshairMove((aoP) => { try { aoFn(aoP && aoP.time != null ? aoP.time : null); } catch (aoE) { /* display only */ } });
+    }
+    if (st.chart && typeof aoX.timeFormat === "function") {
+      const aoTf = aoX.timeFormat;
+      st.chart.applyOptions({ localization: { timeFormatter: (aoT) => aoTf(aoT, "crosshair") }, timeScale: { tickMarkFormatter: (aoT, aoK) => aoTf(aoT, aoK) } });
+    }
+    if (st.active) setCandles((st.candles.get(st.active) || []).slice());
+    return { chart: !!st.chart, crosshair: aoChart.xhair };
+  }
 
   window.TraderView = {
     get state() { return { active: st.active, visible: st.visible, mode: st.mode, conn: R.connectionView(st.conn, st.attempt).label, connState: st.conn, history: st.nav.items.slice(),
@@ -475,5 +520,9 @@
     forward: () => { const s = st.nav.forward(); if (s) switchTo(s, false); return s; }, activate,
     dropSocket: () => { if (st.ws) st.ws.close(); return !!st.ws; },           // tests / harness only: forces the reconnect path (no server call)
     applyProposal,                                                             // Stage 5.9: trade_review.js hands back a proposal after a review-state change (symbol-guarded)
+    aoAttach,                                                                  // Task AO P1: product_ui.js's timeframe view, after-paint call, crosshair time and ET labels
+    aoRepaint: () => { if (st.active) setCandles((st.candles.get(st.active) || []).slice()); return !!st.active; },   // Task AO P1: redraw through the view
+    aoShown: () => ({ bars: st.series ? st.series.data().length : null, volume: st.volume ? st.volume.data().length : null,
+                      times: st.series ? st.series.data().map((aoD) => aoD.time) : [] }),   // Task AO P1: read only, what the chart holds (tests, harness)
   };
 })();

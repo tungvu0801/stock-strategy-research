@@ -42,7 +42,7 @@ test("the forward session fold is the first fold, closed by default, and shows t
   assert.match(html, /<details class="pui-fold" data-pui-bot-fold="forward"><summary data-pui-bot-summary="forward">Forward session · degraded so far<\/summary>/);
   const t = text(html);
   for (const s of ["Cohort FP_2026_01 · FP-0a1b2c3d4e5f", "Session health degraded so far", "Startup check READY at 13:15:03", "Paper Auto (UTC) 13:35:00 → 15:30:00",
-                   "Cycles 41 recorded · 0 errors · worker up 98 %", "Candidates seen 7", "READY 2", "Blocked 1", "Orders 1 (1 filled)", "Positions 1 entered · 0 exited · 1 open",
+                   "Cycles 41 recorded · 0 errors · worker up 98 %", "Candidates seen 7", "READY 2", "Blocked 1", "Order intents 1 (1 filled)", "Positions 1 entered · 0 exited · 1 open",
                    "the process restarted during the session", "not a strategy result"]) {
     assert.ok(t.includes(s), s);
   }

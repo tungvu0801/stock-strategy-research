@@ -28,9 +28,12 @@
         "test_j04_freeze.py",
         "test_gate_freeze.py",
         "test_recovery_freeze.py",
+        "test_ao_freeze.py",
         "test_mda_freeze.py",
         "test_mdb_freeze.py",
         "test_i1_freeze.py",
+        "test_ec1_freeze.py",
+        "test_lf1_freeze.py",
         "test_command_center_27f.py",
         "test_compact_28ab.py",
         "test_daily_brief_42.py",
@@ -60,7 +63,14 @@
         "test_trader_view_55.py",
         "test_trader_view_561.py",
         "test_walkforward_49.py",
-        "test_workspace_28d.py"
+        "test_workspace_28d.py",
+        "test_history_store_core.py",
+        "test_history_store_freeze.py",
+        "test_history_store_factors.py",
+        "test_history_store_observations.py",
+        "test_history_store_bundle.py",
+        "test_history_store_hdr4b_freeze.py",
+        "test_m4a_freeze.py"
       ]
     },
     "execution": {
@@ -99,7 +109,8 @@
         "test_data_gate_exits_structure.py",
         "test_data_gate_lifecycle_recovery_fv.py",
         "test_data_gate_lifecycle_store.py",
-        "test_data_gate_lifecycle_writer.py"
+        "test_data_gate_lifecycle_writer.py",
+        "test_ec1_close_cutoff.py"
       ]
     },
     "account": {
@@ -166,11 +177,14 @@
         "test_md_eval_book_costs.py",
         "test_md_eval_benchmarks_stats.py",
         "test_md_eval_registry_verdict.py",
+        "test_md_eval_precheck.py",
+        "test_md_eval_robustness.py",
         "test_i1_admission.py",
         "test_i1_snapshot_toctou.py",
         "test_i1_synthetic_boundary.py",
         "test_i1_bridge_conformance.py",
-        "test_i1_census.py"
+        "test_i1_census.py",
+        "test_m4a_replay_closed.py"
       ]
     },
     "campaign": {

@@ -30,8 +30,17 @@ FIRST_EVAL_SESSIONS = MIN_RETURN_OBS + 5                   # the first evaluated
 
 # ---------------------------------------------------------------- stored bars (read only) -------------------------------------
 
+UNGATED_REPLAY_CLOSED = "UNGATED_REPLAY_CLOSED"   # S5 M4a (E12, owner D2 option A, D7): the module-local refusal reason
+
+
+class ReplayClosed(RuntimeError):
+    """S5 M4a (E12): the ungated replay over the app's own bar store is closed, fail-closed, at its single history loader."""
+    code = UNGATED_REPLAY_CLOSED
+
+
 def load_stored_series(db_path: str, symbols: Optional[Iterable[str]] = None) -> Dict[str, List[DailyBar]]:
     """The widest stored dataset per symbol from the Stage 3.2 point-in-time store. Read-only connection."""
+    raise ReplayClosed(f"{UNGATED_REPLAY_CLOSED}: the app's own bar store has no admission and no licence evidence (ID-8); E12 is closed by S5 M4a, nothing is read")
     conn = sqlite3.connect(f"file:{Path(db_path).as_posix()}?mode=ro", uri=True, timeout=10.0)
     try:
         rows = conn.execute("SELECT dataset_id, symbol, bar_count FROM historical_bar_datasets ORDER BY symbol, bar_count DESC, fetched_at DESC").fetchall()

@@ -4,7 +4,7 @@ autorun/calendar.py - a STATIC, versioned US equity holiday / early-close table 
 The project has no exchange calendar dependency (setups/market_hours.py treats every weekday as a session). Stage 6.10A needs one only to keep
 session-health honest: a holiday must not read as a missed (INVALID) session, and an early close shortens the expected regular-session minutes.
 It is a plain table for 2026-2027 (the NYSE published schedule), recorded as CALENDAR_VERSION in every config snapshot. It never allows or blocks
-an order: entries stay governed by the executor's unchanged SESSION_POLICY control, which also consults the broker clock when it is read.
+an order by itself: the executor's entry SESSION_POLICY row (HDR-1 EC-1) reads `covered` and `close_minute` and decides, with the broker clock when it is read.
 A date outside the table is a normal weekday session (the old behaviour) and is reported as `calendar: NOT_COVERED`.
 The execution data gate (execution/data_gate.py, HDR-2 OD-DG-4) reads `covered` and `is_market_day` for E8, X8, P8c and the TIME_EXIT recount; the gate decides, never this table.
 """

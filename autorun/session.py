@@ -6,7 +6,7 @@ autorun/session.py - the market-session class of a moment (pure, deterministic; 
   AFTER_HOURS   market days the close <= New York time < 20:00
   CLOSED        any other time, weekends and holidays (autorun/calendar.py), or a moment the broker clock reports closed in regular hours
 
-Recording and arming policy only: new entries stay regular-session only through the executor's unchanged SESSION_POLICY control; nothing here
+Recording and arming policy only: new entries stay regular-session only through the executor's SESSION_POLICY control; nothing here
 allows or blocks an order. A broker clock, when one is known, overrides the static calendar for the regular session.
 """
 from __future__ import annotations
