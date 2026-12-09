@@ -12,6 +12,8 @@
       "about": "strategy lab, backtests, evidence, explanations, scanner, briefs, Trader View, PPE, Demand, Stage 2.7-3.x surfaces, the CI manifest itself",
       "files": [
         "test_automation_37.py",
+        "test_b5_freeze.py",
+        "test_b5_watchlist_card.py",
         "test_backtest_32.py",
         "test_batch_27g2.py",
         "test_brief_delivery_43.py",

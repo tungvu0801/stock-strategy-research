@@ -422,6 +422,14 @@
 #dash-beginner [hidden] { display: none !important; }        /* a class's display rule must never re-show a hidden panel */
 .cc-wrow { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) auto; align-items: end; }
 .cc-wrow > .cc-actions { display: flex; gap: 6px; align-items: center; }
+/* B5: a narrow watchlist card gives its Check / Analyze buttons their own row, so the text columns never run under them */
+.cc-wcard { container-type: inline-size; }
+@container (max-width: 400px) {
+  .cc-wcard .cc-wrow { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cc-wcard .cc-wrow > div { overflow-wrap: anywhere; }
+  .cc-wcard .cc-wrow > .cc-actions { grid-column: 1 / -1; flex-wrap: wrap; }
+  .cc-wcard .cc-wrow .cc-fresh { white-space: normal; }
+}
 .cc-lower-grid { align-items: start; }
 .cc-lpair { display: inline-flex; align-items: center; gap: 4px; margin: 0 8px 4px 0; }
 .cc-att .cc-dot { width: 6px; height: 6px; margin-right: 4px; }   /* secondary: grey text, small coloured dot */
