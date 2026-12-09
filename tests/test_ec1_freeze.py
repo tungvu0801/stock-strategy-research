@@ -92,13 +92,22 @@ def at_base(rel):
     return at(FL.BASE_EC1, rel)
 
 
+B5_MOVED = tuple(sorted(FL.EDITED_B5 - {"tests/test_ec1_freeze.py"}))   # B5 (design 7a): its edited files, read at BASE_B5
+
+
+def at_b5(rel):
+    return at(FL.BASE_B5, rel)
+
+
 def now_text(rel):
+    if rel in B5_MOVED:
+        return at_b5(rel)
     return (ROOT / rel).read_text(encoding="utf-8").replace("\r\n", "\n")
 
 
 def changed_files():
-    c = set(_git("diff", "--name-only", FL.BASE_EC1).split()) | set(_git("ls-files", "--others", "--exclude-standard").split())
-    return {p for p in c if not p.startswith(SCRATCH) and (ROOT / p).exists()}
+    # B5 (design 7a): EC-1's side is the fixed diff from BASE_EC1 to BASE_B5; the working tree's change set belongs to tests/test_b5_freeze.py
+    return set(_git("diff", "--name-only", FL.BASE_EC1, FL.BASE_B5).split())
 
 
 def ec1_block_hashes(text_of) -> dict:
@@ -234,7 +243,7 @@ def test_F05E_the_untouched_sets_and_the_frozen_directories_differ_only_in_ec1s_
                 assert now_text(rel) == at_base(rel), (name, rel)                                   # live: EC-1 did not touch it
     assert {r for r in TMA.UNTOUCHED_MDA if r in declared} == {"execution/engine.py", "autorun/calendar.py", "tests/test_bot_position_recovery.py"}
     assert set(_git("diff", "--name-only", FL.BASE_EC1, "--", "execution", "autorun").split()) == PROD_EC1
-    assert _git("diff", "--quiet", FL.BASE_EC1, "--", "safety", "paper", "setups", "proposals", "trader_view", "database", "market_intel", "market_scan",
+    assert _git("diff", "--quiet", FL.BASE_EC1, FL.BASE_B5, "--", "safety", "paper", "setups", "proposals", "trader_view", "database", "market_intel", "market_scan",
                 "research_data", "strategy_validation", "swing_eval", "swing_pullback", "config.py", "api", "frontend", "data") == ""
     assert set(_git("diff", "--name-only", FL.BASE_EC1, "--", *TI.FROZEN_LIVE_I1).split()) == {"execution/engine.py", "execution/__init__.py"}
     assert not [p for p in _git("ls-files", "--others", "--exclude-standard", "--", "execution", "autorun", *TI.FROZEN_LIVE_I1).split() if not p.startswith(SCRATCH)]
@@ -265,10 +274,10 @@ def test_F07E_the_ci_manifest_gains_exactly_the_two_new_files_and_the_live_count
     i = base_groups["core"]["files"].index("test_i1_freeze.py") + 1
     assert groups["core"] == {**base_groups["core"], "files": base_groups["core"]["files"][:i] + ["test_ec1_freeze.py"] + base_groups["core"]["files"][i:]}
     assert groups["execution"] == {**base_groups["execution"], "files": base_groups["execution"]["files"] + ["test_ec1_close_cutoff.py"]}
-    assert FL.LEDGER[".github/ci/pytest_groups.json"] == FL.sha(now_text(".github/ci/pytest_groups.json"))
+    assert FL.ledger_at(FL.BASE_B5)[".github/ci/pytest_groups.json"] == FL.sha(now_text(".github/ci/pytest_groups.json"))   # B5 (design 7a): EC-1's hash against its text, both at BASE_B5
     h = TI._ci_helper()
     total = sum(len(v["files"]) for v in h.load().values())
-    assert h.problems(h.load()) == [] and total == sum(len(v["files"]) for v in base_groups.values()) + 2 == len(h.discovered())
+    assert h.problems(h.load()) == [] and total == sum(len(v["files"]) for v in base_groups.values()) + 2 + len({p for p in FL.NEW_B5 if p.startswith("tests/test_")}) == len(h.discovered())
 
 
 # ============================================================================================================ F08E (item 8)
