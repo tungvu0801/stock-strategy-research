@@ -1,0 +1,24 @@
+{
+ "contract": "t1_scanner_feed_v1",
+ "status": "OK",
+ "scan": {"version": "market_scan_v1", "as_of": "2026-12-08T15:00:00+00:00", "feed": "iex", "session": "REG", "session_date": "2026-12-08",
+          "run_status": "COMPLETED", "run_codes": [], "scan_sha256": "1111111111111111111111111111111111111111111111111111111111111111", "file": "scan_2026-12-08.json"},
+ "age_minutes": 90,
+ "horizons": {
+  "INTRADAY": {"candidates": [
+    {"symbol": "AAA", "rank": 1, "sector": "Technology", "roles": ["CORE"], "price": 12.5, "gap_pct": 4.2, "day_change": 3.1, "relative_volume_tod": 2.4,
+     "dollar_volume_20d": 150000000.0, "halt": "FALSE", "catalyst": "TRUE", "earnings_proximity": "FALSE"},
+    {"symbol": "BBB", "rank": 2, "sector": "Energy", "roles": ["WATCHLIST"], "price": 30.0, "gap_pct": 2.0, "day_change": null, "relative_volume_tod": 1.1,
+     "dollar_volume_20d": null, "halt": "FALSE", "catalyst": "NOT_ESTABLISHED", "earnings_proximity": "TRUE"}
+   ], "ineligible_count": 2},
+  "SWING": {"candidates": [
+    {"symbol": "AAA", "rank": null, "sector": "Technology", "roles": ["CORE"], "price": 12.1, "gap_pct": 4.2, "day_change": 3.1, "relative_volume_tod": 2.4,
+     "dollar_volume_20d": 150000000.0, "halt": "FALSE", "catalyst": "TRUE", "earnings_proximity": "FALSE"},
+    {"symbol": "DDD", "rank": null, "sector": "Financials", "roles": ["SECTOR_ETF"], "price": 45.25, "gap_pct": null, "day_change": null, "relative_volume_tod": null,
+     "dollar_volume_20d": 80000000.0, "halt": "FALSE", "catalyst": "FALSE", "earnings_proximity": "FALSE"}
+   ], "ineligible_count": 2}
+ },
+ "skipped": [{"file": "scan_broken.json", "code": "INVALID_JSON"}],
+ "disclaimer": "Research candidates only: not buy or sell recommendations, not strategy signals and not orders.",
+ "observational": true
+}

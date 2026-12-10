@@ -190,6 +190,8 @@ def now_text(rel):
         return at_exec1(rel)
     if rel in AO_MOVED:
         return at(FL.BASE_AO, rel)
+    if rel in FL.EDITED_T1 - {"tests/test_j04_freeze.py"}:   # Train 1 (design 7a): its edited files, read at BASE_T1
+        return at(FL.BASE_T1, rel)
     return (ROOT / rel).read_text(encoding="utf-8").replace("\r\n", "\n")
 
 

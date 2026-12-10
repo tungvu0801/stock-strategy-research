@@ -1,0 +1,17 @@
+{
+ "scan": "market_scan_v1",
+ "as_of": "2026-12-07T15:00:00+00:00",
+ "feed": "iex",
+ "session": {"session": "REG", "session_date": "2026-12-07"},
+ "run": {"status": "COMPLETED", "codes": []},
+ "sequence": {"INTRADAY": ["EEE"], "SWING": ["EEE"]},
+ "results": [
+  {"symbol": "EEE", "roles": ["CORE"], "sector": "Utilities",
+   "features": {"gap_pct": {"value": 1.5, "usable": true}, "price_intraday": {"value": 20.0, "usable": true}, "price_swing": {"value": 19.8, "usable": true},
+                "day_change": {"value": 1.0, "usable": true}, "relative_volume_tod": {"value": 1.2, "usable": true}, "dollar_volume_20d": {"value": 50000000.0, "usable": true}},
+   "flags": {"halt": {"value": "FALSE"}, "catalyst": {"value": "FALSE"}, "earnings_proximity": {"value": "FALSE"}},
+   "horizons": {"INTRADAY": {"state": "ELIGIBLE", "eligible": true, "reasons": [], "rank": 1}, "SWING": {"state": "ELIGIBLE", "eligible": true, "reasons": [], "rank": null}}}
+ ],
+ "disclaimer": "Research candidates only: not buy or sell recommendations, not strategy signals and not orders.",
+ "scan_sha256": "2222222222222222222222222222222222222222222222222222222222222222"
+}

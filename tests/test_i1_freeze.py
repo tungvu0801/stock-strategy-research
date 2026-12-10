@@ -192,7 +192,7 @@ def test_F01I_the_change_set_is_exactly_the_declared_files_and_nothing_is_hidden
     assert {p.split("/")[-1] for p in FL.NEW_I1 if p.startswith("tests/test_")} <= listed and "i1_builders.py" not in listed
     assert ledger_exec1()[".github/ci/pytest_groups.json"] == FL.sha(now_text(".github/ci/pytest_groups.json"))   # EXEC-P1 C1: the manifest and its hash, both at BASE_EXEC1
     h = _ci_helper()
-    assert h.problems(h.load()) == [] and sum(len(v["files"]) for v in h.load().values()) == 127 + 6 + len({p for p in FL.NEW_EXEC1 | FL.NEW_B1 | FL.NEW_HDR4A | FL.NEW_HDR4B | FL.NEW_M4A | FL.NEW_LF1 | FL.NEW_AO | FL.NEW_EC1 | FL.NEW_B5 if p.startswith("tests/test_")}) == len(h.discovered())   # + C1's nine, + (b1)'s one, + HDR4A's two, + HDR4B's four, + M4A's two, + LF1's three, + AO's one, + EC-1's two, + B5's two
+    assert h.problems(h.load()) == [] and sum(len(v["files"]) for v in h.load().values()) == 127 + 6 + len({p for p in FL.NEW_EXEC1 | FL.NEW_B1 | FL.NEW_HDR4A | FL.NEW_HDR4B | FL.NEW_M4A | FL.NEW_LF1 | FL.NEW_AO | FL.NEW_EC1 | FL.NEW_B5 | FL.NEW_T1 if p.startswith("tests/test_")}) == len(h.discovered())   # + C1's nine, + (b1)'s one, + HDR4A's two, + HDR4B's four, + M4A's two, + LF1's three, + AO's one, + EC-1's two, + B5's two, + Train 1's seven
 
 
 # ============================================================================================================ F02I
@@ -293,7 +293,7 @@ def test_F04I_the_ledger_changes_only_its_sentence_paragraph_declarations_helper
 
 # ============================================================================================================ F05I
 def test_F05I_the_frozen_trees_the_contract_the_v1_hash_mdbs_unedited_files_and_the_reviewed_blobs_hold_now():
-    assert subprocess.run(["git", "diff", "--quiet", FL.BASE_I1, "--", *(d for d in FROZEN_LIVE_I1 if d != "execution")], cwd=ROOT).returncode == 0
+    assert subprocess.run(["git", "diff", "--quiet", FL.BASE_I1, "--", *(d for d in FROZEN_LIVE_I1 if d != "execution"), *(f":(exclude){p}" for p in sorted(FL.NEW_T1 | FL.EDITED_T1))], cwd=ROOT).returncode == 0   # Train 1's own files: tests/test_t1_freeze.py
     assert "execution" in FROZEN_LIVE_I1 and subprocess.run(["git", "diff", "--quiet", FL.BASE_I1, FL.BASE_EXEC1, "--", "execution"], cwd=ROOT).returncode == 0   # EXEC-P1 C1 (design 7a): execution/ as C1 found it
     assert set(_git("diff", "--name-only", FL.BASE_EXEC1, FL.BASE_EC1, "--", "execution").split()) <= FL.NEW_EXEC1 | FL.EDITED_EXEC1                               # ... and from then to BASE_EC1 only C1's declared files
     assert set(_git("diff", "--name-only", FL.BASE_EC1, "--", "execution").split()) <= FL.NEW_EC1 | FL.EDITED_EC1                                                  # HDR-1 EC-1 (design 7a): since BASE_EC1 only EC-1's declared files
@@ -325,7 +325,7 @@ def test_F05I_the_frozen_trees_the_contract_the_v1_hash_mdbs_unedited_files_and_
     for rel, blob in sorted(FL.REVIEWED_BLOBS_I1.items()):
         assert _git("hash-object", rel).strip() == blob, f"{rel}: not the reviewed blob (PB-9 (a))"                                # PB-9 (a)
     for rel in TMB.LIVE_PINS:
-        assert now_text(rel) == at_base(rel), rel
+        assert (FL.undo_t1(rel, now_text(rel)) if rel == "tests/test_ex06_local_gate.py" else now_text(rel)) == at_base(rel), rel
 
 
 # ============================================================================================================ F06I

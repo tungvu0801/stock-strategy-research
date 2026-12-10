@@ -1,0 +1,10 @@
+{
+ "contract": "t1_scanner_feed_v1",
+ "status": "NO_SCAN",
+ "scan": null,
+ "age_minutes": null,
+ "horizons": {"INTRADAY": {"candidates": [], "ineligible_count": 0}, "SWING": {"candidates": [], "ineligible_count": 0}},
+ "skipped": [],
+ "disclaimer": "Research candidates only: not buy or sell recommendations, not strategy signals and not orders.",
+ "observational": true
+}

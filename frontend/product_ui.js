@@ -444,7 +444,7 @@
     void labViews;
     return MORE.map((g) => ({ id: g.id, title: g.title, text: g.text, items: g.items.map((it) => ({ ...it, tools: it.tools ? it.tools.map((t) => ({ ...t })) : undefined })) }));
   }
-  function moreTabs() { return MORE.flatMap((g) => g.items.flatMap((it) => [it.tab, ...(it.tools || []).map((t) => t.tab)].filter(Boolean))); }
+  function moreTabs() { return MORE.flatMap((g) => g.items.flatMap((it) => [it.tab, ...(it.tools || []).map((t) => t.tab)].filter(Boolean))).concat(["scanner"]); }
 
   // ---------------------------------------------------------------- Stage 6.1.2: pure models -------------------------------------------
   // legacy deep links: #portfolio -> POSITIONS, #paper -> ACTIVITY · Trades, #trader -> TRADE, #strategy -> MORE › Strategy Lab; null = not ours (left to the legacy consumer)
@@ -955,7 +955,7 @@
       : `<button type="button" data-pui-more="${esc(it.action ? "action:" + it.action : "tab:" + it.tab + (it.lab && it.lab !== true ? ":" + it.lab : ""))}">${esc(it.label)}</button>`;
     return `<h2>More</h2><p class="pui-sub">Research, system and settings. Nothing here is removed; it is simply not part of the daily TRADE workflow.</p><div class="pui-more">` +
       groups.map((g) => `<details class="pui-more-group" data-pui-group="${esc(g.title)}"${o[g.id] ? " open" : ""}><summary data-pui-group-toggle="${esc(g.id)}"><h3>${esc(g.title)}</h3><span class="pui-sub">${esc(g.text)}</span></summary>` +
-        g.items.map(item).join("") + (g.id === "settings" ? `<span class="pui-sub">Server-side configuration (config.py / .env). Secrets are never shown.</span>` : "") + `</details>`).join("") + `</div>` +
+        g.items.map(item).join("") + (g.id === "research" ? `<button type="button" data-pui-more="tab:scanner">Market Scanner</button>` : "") + (g.id === "settings" ? `<span class="pui-sub">Server-side configuration (config.py / .env). Secrets are never shown.</span>` : "") + `</details>`).join("") + `</div>` +
       `<div id="pui-more-body"></div>`;
   }
 

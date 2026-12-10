@@ -99,6 +99,8 @@ def now_text(rel):
         return at_ao(rel)
     if rel in EC1_MOVED:
         return at_ec1(rel)
+    if rel in FL.EDITED_T1 - {"tests/test_ex06_freeze.py"}:   # Train 1 (design 7a): its edited files, read at BASE_T1
+        return subprocess.run(["git", "show", f"{FL.BASE_T1}:{rel}"], cwd=ROOT, capture_output=True, check=True).stdout.decode("utf-8").replace("\r\n", "\n")
     return (ROOT / rel).read_text(encoding="utf-8").replace("\r\n", "\n")
 
 

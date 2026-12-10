@@ -119,10 +119,10 @@ def test_F02L_md_eval_engine_verdict_the_frozen_trees_and_the_hashes_are_unchang
     for rel in ("md_eval/engine.py", "md_eval/verdict.py"):
         assert _git("hash-object", rel).strip() == FL.REVIEWED_BLOBS_I1[rel] == _git("rev-parse", f"{FL.BASE_LF1}:{rel}").strip(), rel   # P-7: the reviewed blobs
     assert FL.SEMANTIC_LF1 == {} and FL.INSTRUMENTATION_LF1 == {} and FL.NEW_LEDGER_LF1 == set()
-    assert subprocess.run(["git", "diff", "--quiet", FL.BASE_LF1, "--", *(d for d in TI1.FROZEN_LIVE_I1 if d != "execution")], cwd=ROOT).returncode == 0
+    assert subprocess.run(["git", "diff", "--quiet", FL.BASE_LF1, "--", *(d for d in TI1.FROZEN_LIVE_I1 if d != "execution"), *(f":(exclude){p}" for p in sorted(FL.NEW_T1 | FL.EDITED_T1))], cwd=ROOT).returncode == 0   # Train 1's own files: tests/test_t1_freeze.py
     assert "execution" in TI1.FROZEN_LIVE_I1 and subprocess.run(["git", "diff", "--quiet", FL.BASE_LF1, FL.BASE_EC1, "--", "execution"], cwd=ROOT).returncode == 0
     assert set(_git("diff", "--name-only", FL.BASE_EC1, "--", "execution").split()) <= FL.NEW_EC1 | FL.EDITED_EC1
-    assert not [p for p in _git("ls-files", "--others", "--exclude-standard", "--", *TI1.FROZEN_LIVE_I1).splitlines() if p and not p.startswith(SCRATCH)]
+    assert not [p for p in _git("ls-files", "--others", "--exclude-standard", "--", *TI1.FROZEN_LIVE_I1).splitlines() if p and not p.startswith(SCRATCH) and p not in FL.NEW_T1]
     import historical_data as HD
     import md_eval
     import swing_pullback as SP

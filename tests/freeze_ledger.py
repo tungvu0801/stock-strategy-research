@@ -5,7 +5,7 @@ The earlier freeze tests pin execution, Trader View, route and UI files to their
 purpose. Instead of loosening any freeze test, every such file is registered here with the SHA-256 of the exact text Stage 6.8 leaves, and
 the freeze tests read it through `view()`: a registered file whose text matches its hash is seen exactly as it was on main (BASE_68), where
 every freeze test passed. Any other change - or any later edit of a registered file without updating its hash - still fails, and
-tests/test_bot_activity_68.py::test_F01 proves that the change set since main is exactly NEW_68 + NEW_69 + NEW_691 + NEW_610A + NEW_610C + NEW_541 + NEW_611FIX + NEW_OPS + NEW_610D + NEW_542 + NEW_70 + NEW_71 + NEW_72 + NEW_73 + NEW_731 + NEW_74 + NEW_75 + NEW_78 + NEW_78B1 + NEW_W1 + NEW_W2A + NEW_W2B + NEW_W2C + NEW_EX06 + NEW_XSS01 + NEW_PANEL + NEW_J04 + NEW_GATE + NEW_REC + NEW_MDA + NEW_MDB + NEW_I1 + NEW_M4A + NEW_LF1 + NEW_AO + NEW_EC1 + NEW_B5 plus this ledger.
+tests/test_bot_activity_68.py::test_F01 proves that the change set since main is exactly NEW_68 + NEW_69 + NEW_691 + NEW_610A + NEW_610C + NEW_541 + NEW_611FIX + NEW_OPS + NEW_610D + NEW_542 + NEW_70 + NEW_71 + NEW_72 + NEW_73 + NEW_731 + NEW_74 + NEW_75 + NEW_78 + NEW_78B1 + NEW_W1 + NEW_W2A + NEW_W2B + NEW_W2C + NEW_EX06 + NEW_XSS01 + NEW_PANEL + NEW_J04 + NEW_GATE + NEW_REC + NEW_MDA + NEW_MDB + NEW_I1 + NEW_M4A + NEW_LF1 + NEW_AO + NEW_EC1 + NEW_B5 + NEW_T1 plus this ledger.
 Stage 6.9 extends the same ledger (its edits of registered files are new hashes; its new files are NEW_69) - BASE_68 stays the view base.
 
 Stage 6.9.1 (the unified external exposure gate) is the first stage that changes EXECUTION SEMANTICS on purpose: a new entry control,
@@ -5676,9 +5676,236 @@ SEMANTIC_TESTS_B5 = {                                                           
     'tests/test_mda_freeze.py::test_F01A_the_change_set_is_exactly_the_declared_files_and_no_trading_data_layer_or_security_file_changed':
         "B5-E07 design 7a (AUTH COORD_709): AO's frontend check reads the fixed range BASE_AO..BASE_B5, and the live frontend diff since BASE_B5 must lie within B5's declared files; every other check of F01A is unchanged",
 }
+BASE_T1 = '94959f681a44e465c7a4175fb42419504a26928f'                                    # main with B5 merged (94959f6): the base of Train 1, Market Scanner V1 + Dynamic Watchlist (AUTH COORD_745)
+NEW_T1 = {'api/routes/scanner_feed.py', 'frontend/scanner_view.css', 'frontend/scanner_view.js', 'scanner_feed/__init__.py', 'scanner_feed/feed.py',
+          'scanner_feed/watchlist_dynamic.py', 'tests/test_t1_api_scanner_feed.py', 'tests/test_t1_freeze.py', 'tests/test_t1_scanner_feed.py',
+          'tests/test_t1_scanner_nav.py', 'tests/test_t1_scanner_view.py', 'tests/test_t1_scanner_view_static.py', 'tests/test_t1_watchlist_dynamic.py',
+          'tests/fixtures/t1/blocked/scan_2026-12-08.json', 'tests/fixtures/t1/golden/feed_noscan.json', 'tests/fixtures/t1/golden/feed_notcompleted.json',
+          'tests/fixtures/t1/golden/feed_ok.json', 'tests/fixtures/t1/golden/feed_stale.json', 'tests/fixtures/t1/golden/watchlist_ok.json',
+          'tests/fixtures/t1/golden/watchlist_stale.json', 'tests/fixtures/t1/ok/scan_2026-12-07.json', 'tests/fixtures/t1/ok/scan_2026-12-08.json',
+          'tests/fixtures/t1/ok/scan_broken.json'}   # Train 1: the GET-only scanner feed, its view, its tests and fixtures, and the T1 freeze pins (all CI core)
+EDITED_T1 = {'.github/ci/pytest_groups.json', 'api/server.py', 'frontend/index.html', 'frontend/product_ui.js', 'tests/freeze_ledger.py',
+             'tests/frontend/product_flow.test.cjs', 'tests/frontend/product_ui.test.cjs',
+             'tests/test_ao_freeze.py', 'tests/test_b5_freeze.py', 'tests/test_bot_activity_68.py', 'tests/test_chart_empty_state_611fix.py',
+             'tests/test_decision_flow_610c.py', 'tests/test_ec1_freeze.py', 'tests/test_engine_health_610d.py', 'tests/test_evidence_gate_541.py',
+             'tests/test_evidence_refresh_542.py', 'tests/test_ex06_freeze.py', 'tests/test_ex06_local_gate.py', 'tests/test_forward_paper_610a.py',
+             'tests/test_gate_freeze.py', 'tests/test_i1_freeze.py', 'tests/test_j04_freeze.py', 'tests/test_lf1_freeze.py', 'tests/test_market_intel_70.py',
+             'tests/test_market_intel_collector_73.py', 'tests/test_market_intel_quality_74.py', 'tests/test_market_intel_schema_v2_731.py',
+             'tests/test_market_intel_sources_72.py', 'tests/test_market_intel_store_71.py', 'tests/test_market_scan_75.py', 'tests/test_mda_freeze.py',
+             'tests/test_mdb_freeze.py', 'tests/test_panel_freeze.py', 'tests/test_recovery_freeze.py', 'tests/test_robinhood_portfolio_69.py',
+             'tests/test_runtime_reliability_ops.py', 'tests/test_sip_eval_78b1.py', 'tests/test_strategy_validation_62.py', 'tests/test_swing_pullback_78.py',
+             'tests/test_unified_exposure_gate_691.py', 'tests/test_wave1_safety_remediation.py', 'tests/test_wave2_pra.py', 'tests/test_wave2_pra_accounting.py', 'tests/test_wave2_prb.py',
+             'tests/test_wave2_prc.py'}   # the two-line route wiring, the four page lines, the C7-escaped MORE entry and its node tests, the CI entries, this ledger, the older freeze tests' bookkeeping
+SEMANTIC_T1 = {}                                                                           # AC-5: empty; Train 1's production edits are declared EDITED files pinned line by line by tests/test_t1_freeze.py
+INSTRUMENTATION_T1 = {}                                                                    # Train 1: no executor instrumentation
+NEW_LEDGER_T1 = set()                                                                      # Train 1 registers no new file; the registered files it edits are re-hashed in LEDGER
+UNDO_T1 = {                                                                                # Train 1's in-place edits of older test files: (BASE_T1, T1)
+    **{rel: [('FL.NEW_EC1 | FL.EDITED_EC1 | FL.NEW_B5 | FL.EDITED_B5', 'FL.NEW_EC1 | FL.EDITED_EC1 | FL.NEW_B5 | FL.EDITED_B5 | FL.NEW_T1 | FL.EDITED_T1')] for rel in (
+        'tests/test_chart_empty_state_611fix.py', 'tests/test_decision_flow_610c.py', 'tests/test_engine_health_610d.py', 'tests/test_evidence_gate_541.py',
+        'tests/test_evidence_refresh_542.py', 'tests/test_forward_paper_610a.py', 'tests/test_market_intel_70.py', 'tests/test_market_intel_collector_73.py',
+        'tests/test_market_intel_quality_74.py', 'tests/test_market_intel_schema_v2_731.py', 'tests/test_market_intel_sources_72.py',
+        'tests/test_market_intel_store_71.py', 'tests/test_market_scan_75.py', 'tests/test_robinhood_portfolio_69.py', 'tests/test_runtime_reliability_ops.py',
+        'tests/test_sip_eval_78b1.py', 'tests/test_swing_pullback_78.py', 'tests/test_unified_exposure_gate_691.py', 'tests/test_wave1_safety_remediation.py')},
+    'tests/test_bot_activity_68.py': [
+        ('FL.NEW_AO | FL.NEW_EC1 | FL.NEW_B5, {"unexpected_new"', 'FL.NEW_AO | FL.NEW_EC1 | FL.NEW_B5 | FL.NEW_T1, {"unexpected_new"'),
+        ('FL.NEW_AO | FL.NEW_EC1 | FL.NEW_B5) - new)}', 'FL.NEW_AO | FL.NEW_EC1 | FL.NEW_B5 | FL.NEW_T1) - new)}'),
+    ],
+    'tests/test_strategy_validation_62.py': [
+        ('NEW_AO, NEW_EC1, NEW_B5, unchanged as', 'NEW_AO, NEW_EC1, NEW_B5, NEW_T1, unchanged as'),
+        ('NEW_AO | NEW_EC1 | NEW_B5   # Stage 6.8', 'NEW_AO | NEW_EC1 | NEW_B5 | NEW_T1   # Stage 6.8'),
+    ],
+    'tests/test_wave2_pra.py': [
+        ('FL.NEW_AO | FL.NEW_EC1 | FL.NEW_B5, FL.EDITED_W2A', 'FL.NEW_AO | FL.NEW_EC1 | FL.NEW_B5 | FL.NEW_T1, FL.EDITED_W2A'),
+        (' - FL.NEW_AO - FL.NEW_EC1 - FL.NEW_B5)   # Wave 2 PR B',
+         ' - FL.NEW_AO - FL.NEW_EC1 - FL.NEW_B5) | (FL.EDITED_T1 - FL.NEW_W2A - FL.NEW_W2B - FL.NEW_W2C - FL.NEW_EX06 - FL.NEW_XSS01 - FL.NEW_PANEL - FL.NEW_J04 - FL.NEW_GATE'
+         ' - FL.NEW_REC - FL.NEW_MDA - FL.NEW_MDB - FL.NEW_I1 - FL.NEW_EXEC1 - FL.NEW_B1 - FL.NEW_HDR4A - FL.NEW_HDR4B - FL.NEW_M4A - FL.NEW_LF1 - FL.NEW_AO - FL.NEW_EC1 - FL.NEW_B5'
+         ' - FL.NEW_T1)   # Wave 2 PR B'),
+        ('FL.undo_b5(rel, now_text(rel))', 'FL.undo_b5(rel, FL.undo_t1(rel, now_text(rel)))'),
+    ],
+    'tests/test_wave2_pra_accounting.py': [                                               # TA42 (AUTH COORD_753): undo_t1 innermost inside undo_b5
+        ('FL.undo_b5("tests/test_forward_paper_610a.py", (ROOT / "tests" / "test_forward_paper_610a.py").read_text(encoding="utf-8"))',
+         'FL.undo_b5("tests/test_forward_paper_610a.py", FL.undo_t1("tests/test_forward_paper_610a.py", (ROOT / "tests" / "test_forward_paper_610a.py").read_text(encoding="utf-8")))'),
+    ],
+    'tests/test_wave2_prb.py': [
+        ('FL.NEW_AO | FL.NEW_EC1 | FL.NEW_B5, FL.EDITED_W2B', 'FL.NEW_AO | FL.NEW_EC1 | FL.NEW_B5 | FL.NEW_T1, FL.EDITED_W2B'),
+        (' - FL.NEW_AO - FL.NEW_EC1 - FL.NEW_B5)   # Wave 2 PR C',
+         ' - FL.NEW_AO - FL.NEW_EC1 - FL.NEW_B5) | (FL.EDITED_T1 - FL.NEW_W2B - FL.NEW_W2C - FL.NEW_EX06 - FL.NEW_XSS01 - FL.NEW_PANEL - FL.NEW_J04 - FL.NEW_GATE'
+         ' - FL.NEW_REC - FL.NEW_MDA - FL.NEW_MDB - FL.NEW_I1 - FL.NEW_EXEC1 - FL.NEW_B1 - FL.NEW_HDR4A - FL.NEW_HDR4B - FL.NEW_M4A - FL.NEW_LF1 - FL.NEW_AO - FL.NEW_EC1 - FL.NEW_B5'
+         ' - FL.NEW_T1)   # Wave 2 PR C'),
+        ('defs(FL.undo_w2c(rel, FL.undo_ex06(rel, FL.undo_xss01(rel, FL.undo_panel(rel, FL.undo_j04(rel, FL.undo_gate(rel, FL.undo_rec(rel, FL.undo_mda(rel, FL.undo_mdb(rel, '
+         'FL.undo_i1(rel, FL.undo_exec1(rel, FL.undo_b1(rel, FL.undo_hdr4a(rel, FL.undo_hdr4b(rel, FL.undo_m4a(rel, FL.undo_lf1(rel, FL.undo_ao(rel, FL.undo_ec1(rel, FL.undo_b5(rel, now_text(rel))',
+         'defs(FL.undo_w2c(rel, FL.undo_ex06(rel, FL.undo_xss01(rel, FL.undo_panel(rel, FL.undo_j04(rel, FL.undo_gate(rel, FL.undo_rec(rel, FL.undo_mda(rel, FL.undo_mdb(rel, '
+         'FL.undo_i1(rel, FL.undo_exec1(rel, FL.undo_b1(rel, FL.undo_hdr4a(rel, FL.undo_hdr4b(rel, FL.undo_m4a(rel, FL.undo_lf1(rel, FL.undo_ao(rel, FL.undo_ec1(rel, FL.undo_b5(rel, FL.undo_t1(rel, now_text(rel)))'),
+        ('assert FL.undo_w2b(rel, FL.undo_w2c(rel, FL.undo_ex06(rel, FL.undo_xss01(rel, FL.undo_panel(rel, FL.undo_j04(rel, FL.undo_gate(rel, FL.undo_rec(rel, FL.undo_mda(rel, FL.undo_mdb(rel, '
+         'FL.undo_i1(rel, FL.undo_exec1(rel, FL.undo_b1(rel, FL.undo_hdr4a(rel, FL.undo_hdr4b(rel, FL.undo_m4a(rel, FL.undo_lf1(rel, FL.undo_ao(rel, FL.undo_ec1(rel, FL.undo_b5(rel, now_text(rel))',
+         'assert FL.undo_w2b(rel, FL.undo_w2c(rel, FL.undo_ex06(rel, FL.undo_xss01(rel, FL.undo_panel(rel, FL.undo_j04(rel, FL.undo_gate(rel, FL.undo_rec(rel, FL.undo_mda(rel, FL.undo_mdb(rel, '
+         'FL.undo_i1(rel, FL.undo_exec1(rel, FL.undo_b1(rel, FL.undo_hdr4a(rel, FL.undo_hdr4b(rel, FL.undo_m4a(rel, FL.undo_lf1(rel, FL.undo_ao(rel, FL.undo_ec1(rel, FL.undo_b5(rel, FL.undo_t1(rel, now_text(rel)))'),
+    ],
+    'tests/test_wave2_prc.py': [
+        ('defs(FL.undo_ex06(rel, FL.undo_xss01(rel, FL.undo_panel(rel, FL.undo_j04(rel, FL.undo_gate(rel, FL.undo_rec(rel, FL.undo_mda(rel, FL.undo_mdb(rel, '
+         'FL.undo_i1(rel, FL.undo_exec1(rel, FL.undo_b1(rel, FL.undo_hdr4a(rel, FL.undo_hdr4b(rel, FL.undo_m4a(rel, FL.undo_lf1(rel, FL.undo_ao(rel, FL.undo_ec1(rel, FL.undo_b5(rel, now_text(rel))',
+         'defs(FL.undo_ex06(rel, FL.undo_xss01(rel, FL.undo_panel(rel, FL.undo_j04(rel, FL.undo_gate(rel, FL.undo_rec(rel, FL.undo_mda(rel, FL.undo_mdb(rel, '
+         'FL.undo_i1(rel, FL.undo_exec1(rel, FL.undo_b1(rel, FL.undo_hdr4a(rel, FL.undo_hdr4b(rel, FL.undo_m4a(rel, FL.undo_lf1(rel, FL.undo_ao(rel, FL.undo_ec1(rel, FL.undo_b5(rel, FL.undo_t1(rel, now_text(rel)))'),
+        ('assert FL.undo_w2c(rel, FL.undo_ex06(rel, FL.undo_xss01(rel, FL.undo_panel(rel, FL.undo_j04(rel, FL.undo_gate(rel, FL.undo_rec(rel, FL.undo_mda(rel, FL.undo_mdb(rel, '
+         'FL.undo_i1(rel, FL.undo_exec1(rel, FL.undo_b1(rel, FL.undo_hdr4a(rel, FL.undo_hdr4b(rel, FL.undo_m4a(rel, FL.undo_lf1(rel, FL.undo_ao(rel, FL.undo_ec1(rel, FL.undo_b5(rel, now_text(rel))',
+         'assert FL.undo_w2c(rel, FL.undo_ex06(rel, FL.undo_xss01(rel, FL.undo_panel(rel, FL.undo_j04(rel, FL.undo_gate(rel, FL.undo_rec(rel, FL.undo_mda(rel, FL.undo_mdb(rel, '
+         'FL.undo_i1(rel, FL.undo_exec1(rel, FL.undo_b1(rel, FL.undo_hdr4a(rel, FL.undo_hdr4b(rel, FL.undo_m4a(rel, FL.undo_lf1(rel, FL.undo_ao(rel, FL.undo_ec1(rel, FL.undo_b5(rel, FL.undo_t1(rel, now_text(rel)))'),
+    ],
+    'tests/test_i1_freeze.py': [                                                          # OD-9 (b): the live CI-count line; the frozen trees exclude Train 1's own paths
+        ('FL.NEW_B5 if p.startswith("tests/test_")})', 'FL.NEW_B5 | FL.NEW_T1 if p.startswith("tests/test_")})'),
+        (", + B5's two\n", ", + B5's two, + Train 1's seven\n"),
+        ('*(d for d in FROZEN_LIVE_I1 if d != "execution")], cwd=ROOT).returncode == 0\n',
+         '*(d for d in FROZEN_LIVE_I1 if d != "execution"), *(f":(exclude){p}" for p in sorted(FL.NEW_T1 | FL.EDITED_T1))], cwd=ROOT).returncode == 0'
+         "   # Train 1's own files: tests/test_t1_freeze.py\n"),
+        ('assert now_text(rel) == at_base(rel), rel',                                       # F05I, owner option (a) (AUTH COORD_747): the X17 pin after undo_t1
+         'assert (FL.undo_t1(rel, now_text(rel)) if rel == "tests/test_ex06_local_gate.py" else now_text(rel)) == at_base(rel), rel'),
+    ],
+    'tests/test_lf1_freeze.py': [
+        ('*(d for d in TI1.FROZEN_LIVE_I1 if d != "execution")], cwd=ROOT).returncode == 0\n',
+         '*(d for d in TI1.FROZEN_LIVE_I1 if d != "execution"), *(f":(exclude){p}" for p in sorted(FL.NEW_T1 | FL.EDITED_T1))], cwd=ROOT).returncode == 0'
+         "   # Train 1's own files: tests/test_t1_freeze.py\n"),
+        ('if p and not p.startswith(SCRATCH)]', 'if p and not p.startswith(SCRATCH) and p not in FL.NEW_T1]'),   # F02L (AUTH COORD_747): the untracked check excludes Train 1's new files
+    ],
+    'tests/test_mdb_freeze.py': [
+        ('"config.py", "api", "safety", "data"], cwd=ROOT).returncode == 0\n',
+         '"config.py", "api", "safety", "data", *(f":(exclude){p}" for p in sorted(FL.NEW_T1 | FL.EDITED_T1))], cwd=ROOT).returncode == 0'
+         "   # Train 1's own files: tests/test_t1_freeze.py\n"),
+        ('assert now_text(rel) == at_base(rel), rel',                                       # F06B, owner option (a) (AUTH COORD_747): the X17 pin after undo_t1
+         'assert (FL.undo_t1(rel, now_text(rel)) if rel == "tests/test_ex06_local_gate.py" else now_text(rel)) == at_base(rel), rel'),
+    ],
+    'tests/test_ec1_freeze.py': [                                                          # design 7a for the stage below B5 too: Train 1's files read at BASE_T1
+        ('def now_text(rel):\n    if rel in B5_MOVED:\n        return at_b5(rel)\n    return (ROOT / rel)',
+         'T1_MOVED = tuple(sorted(FL.EDITED_T1 - {"tests/test_ec1_freeze.py"}))   # Train 1 (design 7a): its edited files, read at BASE_T1\n\n\n'
+         'def now_text(rel):\n    if rel in B5_MOVED:\n        return at_b5(rel)\n    if rel in T1_MOVED:\n        return at(FL.BASE_T1, rel)\n    return (ROOT / rel)'),
+        ('len({p for p in FL.NEW_B5 if p.startswith("tests/test_")}) == len(h.discovered())',
+         'len({p for p in FL.NEW_B5 | FL.NEW_T1 if p.startswith("tests/test_")}) == len(h.discovered())'),
+        ('"--", *TI.FROZEN_LIVE_I1).split()) == {"execution/engine.py", "execution/__init__.py"}',   # F05E (AUTH COORD_747): Train 1's own paths excluded
+         '"--", *TI.FROZEN_LIVE_I1, *(f":(exclude){p}" for p in sorted(FL.NEW_T1 | FL.EDITED_T1))).split()) == {"execution/engine.py", "execution/__init__.py"}'),
+        ('*TI.FROZEN_LIVE_I1).split() if not p.startswith(SCRATCH)]',                      # F05E further fix 1 (AUTH COORD_747): the untracked check excludes Train 1's new files
+         '*TI.FROZEN_LIVE_I1).split() if not p.startswith(SCRATCH) and p not in FL.NEW_T1]'),
+    ],
+    'tests/test_b5_freeze.py': [                                                          # design 7a: the stage directly below
+        ('def now_text(rel):\n    return (ROOT / rel)',
+         'T1_MOVED = tuple(sorted(FL.EDITED_T1 - {"tests/test_b5_freeze.py"}))   # Train 1 (design 7a): its edited files, read at BASE_T1\n\n\n'
+         'def at_t1(rel):\n    return TR.at(FL.BASE_T1, rel)\n\n\ndef now_text(rel):\n    if rel in T1_MOVED:\n        return at_t1(rel)\n    return (ROOT / rel)'),
+        ('def changed_files():\n    c = set(_git("diff", "--name-only", FL.BASE_B5).split()) | set(_git("ls-files", "--others", "--exclude-standard").split())\n'
+         '    return {p for p in c if not p.startswith(SCRATCH) and (ROOT / p).exists()}',
+         "def changed_files():\n    # Train 1 (design 7a): B5's side is the fixed diff from BASE_B5 to BASE_T1; the working tree's change set belongs to tests/test_t1_freeze.py\n"
+         '    return set(_git("diff", "--name-only", FL.BASE_B5, FL.BASE_T1).split())'),
+        ('    assert FL.LEDGER[CI] == FL.sha(now_text(CI))\n',
+         "    assert FL.ledger_at(FL.BASE_T1)[CI] == FL.sha(now_text(CI))   # Train 1 (design 7a): B5's hash against its text, both at BASE_T1\n"),
+        ('for v in base_groups.values()) + 2 == len(h.discovered())',
+         'for v in base_groups.values()) + 2 + len({p for p in FL.NEW_T1 if p.startswith("tests/test_")}) == len(h.discovered())'),
+    ],
+    'tests/test_ao_freeze.py': [                                                          # design 7a for Train 1's files except product_ui.js (live, scanned by F02A); D: two declared functions
+        ('read at BASE_EC1\n\n\ndef now_text(rel):\n    if rel in EC1_MOVED:\n        return at(FL.BASE_EC1, rel)\n    return',
+         'read at BASE_EC1\nT1_MOVED = tuple(sorted(FL.EDITED_T1 - {"tests/test_ao_freeze.py", "frontend/product_ui.js"}))   # Train 1 (design 7a): its edited files, '
+         "read at BASE_T1; product_ui.js stays live so F02A scans Train 1's lines\n\n\n"
+         'def now_text(rel):\n    if rel in EC1_MOVED:\n        return at(FL.BASE_EC1, rel)\n    if rel in T1_MOVED:\n        return at(FL.BASE_T1, rel)\n    return'),
+        ('buttons, texts) to main byte for byte",\n',
+         'buttons, texts) to main byte for byte",\n'
+         '    # Train 1 (AUTH COORD_745, T1-C7 escape fix): MORE reaches the new scanner tab; the MORE constant itself is unchanged\n'
+         '    "frontend/product_ui.js::moreTabs": "Train 1: the MORE tab list also returns the scanner tab (.concat([\\"scanner\\"])), a fixed literal; no read, write, "\n'
+         '                                        "listener or action",\n'
+         '    "frontend/product_ui.js::moreHtml": "Train 1: the Research group gets one static Market Scanner button (data-pui-more=\\"tab:scanner\\", fixed text, "\n'
+         "                                        \"no value interpolated); the other groups, items and the settings note are main's\",\n"),
+        ('FL.sha(now_text(rel)) == FL.ledger_at(FL.BASE_EC1)[rel]',                          # F05A (AUTH COORD_747): product_ui.js's hash checked on its text at BASE_T1
+         'FL.sha(at(FL.BASE_T1, rel) if rel == "frontend/product_ui.js" else now_text(rel)) == FL.ledger_at(FL.BASE_EC1)[rel]'),
+    ],
+    **{rel: [('        return at_ec1(rel)\n    return (ROOT',
+              '        return at_ec1(rel)\n    if rel in FL.EDITED_T1 - {"' + rel + '"}:   # Train 1 (design 7a): its edited files, read at BASE_T1\n'
+              '        return at(FL.BASE_T1, rel)\n    return (ROOT')] for rel in ('tests/test_gate_freeze.py', 'tests/test_recovery_freeze.py')},
+    **{rel: [('        return at(FL.BASE_AO, rel)\n    return (ROOT',
+              '        return at(FL.BASE_AO, rel)\n    if rel in FL.EDITED_T1 - {"' + rel + '"}:   # Train 1 (design 7a): its edited files, read at BASE_T1\n'
+              '        return at(FL.BASE_T1, rel)\n    return (ROOT')] for rel in ('tests/test_j04_freeze.py', 'tests/test_panel_freeze.py')},
+    'tests/test_mda_freeze.py': [
+        ('        return at_ec1(rel)\n    return (ROOT',
+         '        return at_ec1(rel)\n    if rel in FL.EDITED_T1 - {"tests/test_mda_freeze.py"}:   # Train 1 (design 7a): its edited files, read at BASE_T1\n'
+         '        return at(FL.BASE_T1, rel)\n    return (ROOT'),
+        ('    assert set(_git("diff", "--name-only", FL.BASE_B5, "--", "frontend").split()) <= FL.NEW_B5 | FL.EDITED_B5   # B5 (design 7a): since BASE_B5 only B5\'s declared files (live)\n',
+         '    assert set(_git("diff", "--name-only", FL.BASE_B5, FL.BASE_T1, "--", "frontend").split()) <= FL.NEW_B5 | FL.EDITED_B5   # B5 (design 7a): from BASE_B5 to BASE_T1 only B5\'s declared files\n'
+         '    assert set(_git("diff", "--name-only", FL.BASE_T1, "--", "frontend").split()) <= FL.NEW_T1 | FL.EDITED_T1   # Train 1 (design 7a): since BASE_T1 only Train 1\'s declared files (live)\n'),
+        ('"data"], cwd=ROOT).returncode == 0', '"data", *(f":(exclude){p}" for p in sorted(FL.NEW_T1 | FL.EDITED_T1))], cwd=ROOT).returncode == 0'),   # F01A (AUTH COORD_747)
+    ],
+    'tests/test_ex06_freeze.py': [
+        ('        return at_ec1(rel)\n    return (ROOT',
+         '        return at_ec1(rel)\n    if rel in FL.EDITED_T1 - {"tests/test_ex06_freeze.py"}:   # Train 1 (design 7a): its edited files, read at BASE_T1\n'
+         '        return subprocess.run(["git", "show", f"{FL.BASE_T1}:{rel}"], cwd=ROOT, capture_output=True, check=True).stdout.decode("utf-8").replace("\\r\\n", "\\n")\n'
+         '    return (ROOT'),
+    ],
+    'tests/test_ex06_local_gate.py': [
+        ('    assert notices == 1 and priority == 1 and page.encode',
+         '    # Train 1: its four page lines (pinned line by line by tests/test_t1_freeze.py), removed here, four in all\n'
+         '    page, t1_lines = re.subn(r\'(?m)^(<link rel="stylesheet" href="scanner_view\\.css" />|  <button class="tab-btn" data-tab="scanner">Scanner</button>|'
+         '  <section id="tab-scanner" class="tab-panel"></section>|<script src="scanner_view\\.js"></script>)\\n\', "", page)\n'
+         '    assert notices == 1 and priority == 1 and t1_lines == 4 and page.encode'),
+    ],
+    'tests/frontend/product_flow.test.cjs': [                                              # COORD_729/1 (NAV): the legacy count and the Market Scanner entry
+        ('LEGACY_LABELS.length, 13);', 'LEGACY_LABELS.length, 14);'),
+        ('\n', "\n  assert.ok(h.includes('data-pui-more=\"tab:scanner\"'));" + " " * 66 + "// COORD_729/1: MORE \u203a Research \u203a Market Scanner\n"),
+    ],
+    'tests/frontend/product_ui.test.cjs': [                                                # COORD_729/1 (NAV) and T1-C7: the legacy count and the Market Scanner entry, once and last
+        ('  assert.equal(LEGACY_TABS.length, 13); ', '  assert.equal(LEGACY_TABS.length, 14);'),
+        ('\n', "\n  assert.ok(h.includes('data-pui-more=\"tab:scanner\"'));" + " " * 58 + "// COORD_729/1: MORE \u203a Research \u203a Market Scanner\n"
+               "  assert.ok(h.includes('data-pui-more=\"tab:setups\">Research Setups</button><button type=\"button\" data-pui-more=\"tab:scanner\">Market Scanner</button></details>')"
+               " && h.split('data-pui-more=\"tab:scanner\"').length === 2);   // T1: Market Scanner is the last Research item, once\n"),
+    ],
+}
+_T1_UNION = "Train 1 bookkeeping only (AUTH COORD_745): the change-set union of the later stages gains NEW_T1 and EDITED_T1 after B5's term (Train 1: the GET-only scanner feed, its view and tests, the CI entries); no assertion is weakened"
+_T1_7A = "Train 1 design 7a (AUTH COORD_745): the files Train 1 edits are read at BASE_T1 by this older freeze test, as for every later stage; tests/test_t1_freeze.py pins Train 1's own delta"
+SEMANTIC_TESTS_T1 = {                                                                      # Train 1: every changed test definition -> its reason
+    **{key: _T1_UNION for key in (
+        'tests/test_chart_empty_state_611fix.py::test_F01_the_fix_changes_exactly_the_declared_files_and_no_backend_file',
+        'tests/test_evidence_refresh_542.py::test_F01_the_change_set_is_exactly_the_declared_files_and_no_trading_file_changed',
+        'tests/test_market_intel_70.py::test_F01_the_change_set_is_exactly_the_declared_files_and_only_tests_and_the_ci_manifest_are_edited',
+        'tests/test_market_intel_store_71.py::test_F01_the_change_set_is_exactly_the_declared_files_and_no_trading_file_changed',
+        'tests/test_market_intel_sources_72.py::test_F01_the_change_set_is_exactly_the_declared_files_and_no_existing_module_changed',
+        'tests/test_market_intel_collector_73.py::test_F01_the_change_set_is_exactly_the_declared_files_and_no_existing_module_changed',
+        'tests/test_market_intel_schema_v2_731.py::test_F01_the_change_set_is_exactly_the_declared_files_and_no_existing_module_changed',
+        'tests/test_market_intel_quality_74.py::test_F01_the_change_set_is_exactly_the_declared_files_and_no_existing_module_changed',
+        'tests/test_market_scan_75.py::test_F01_the_change_set_is_exactly_the_declared_files_and_no_existing_module_changed',
+        'tests/test_robinhood_portfolio_69.py::test_F01_stage_69_changes_exactly_its_files_and_no_execution_strategy_or_risk_file',
+        'tests/test_runtime_reliability_ops.py::test_F01_the_change_set_is_exactly_the_declared_ops_files_and_touches_no_trading_code',
+        'tests/test_sip_eval_78b1.py::test_F01_the_change_set_is_exactly_the_declared_files_and_no_existing_module_changed',
+        'tests/test_swing_pullback_78.py::test_F01_the_change_set_is_exactly_the_declared_files_and_no_existing_module_changed',
+        'tests/test_decision_flow_610c.py::test_F01_stage_610c_changes_exactly_its_declared_files_and_no_execution_strategy_risk_or_policy_file',
+        'tests/test_engine_health_610d.py::test_F01_the_change_set_is_exactly_the_declared_files_and_touches_no_execution_strategy_or_safety_file',
+        'tests/test_evidence_gate_541.py::test_F01_the_fix_changes_one_function_and_nothing_in_the_setup_engine_ppe_evidence_or_execution',
+        'tests/test_forward_paper_610a.py::test_F01_stage_610a_changes_exactly_its_declared_files_and_no_strategy_risk_broker_or_market_data_file',
+        'tests/test_unified_exposure_gate_691.py::test_F01_stage_691_changes_exactly_its_declared_files_and_no_risk_strategy_broker_or_database_file',
+        'tests/test_wave1_safety_remediation.py::test_F01_the_change_set_is_exactly_the_declared_files_and_no_strategy_market_data_broker_or_research_file_changed',
+        'tests/test_bot_activity_68.py::test_F01_every_change_since_main_is_a_new_file_or_an_exact_ledger_entry',
+        'tests/test_strategy_validation_62.py::=NEW_62',
+        'tests/test_wave2_pra.py::test_F01_the_change_set_is_exactly_the_declared_files_and_no_strategy_risk_broker_or_market_data_file_changed',
+        'tests/test_wave2_prb.py::test_F01B_the_change_set_is_exactly_the_declared_files_and_no_strategy_risk_broker_or_market_data_file_changed',
+        'tests/test_i1_freeze.py::test_F01I_the_change_set_is_exactly_the_declared_files_and_nothing_is_hidden',
+        'tests/test_ec1_freeze.py::test_F07E_the_ci_manifest_gains_exactly_the_two_new_files_and_the_live_count_holds',
+        'tests/test_b5_freeze.py::test_F07B5_the_ci_manifest_gains_exactly_the_two_new_files_in_core_and_the_live_count_holds')},
+    **{key: _T1_7A for key in (
+        'tests/test_ec1_freeze.py::=T1_MOVED', 'tests/test_ec1_freeze.py::now_text',
+        'tests/test_b5_freeze.py::=T1_MOVED', 'tests/test_b5_freeze.py::at_t1', 'tests/test_b5_freeze.py::now_text', 'tests/test_b5_freeze.py::changed_files',
+        'tests/test_ao_freeze.py::=T1_MOVED', 'tests/test_ao_freeze.py::now_text',
+        'tests/test_gate_freeze.py::now_text', 'tests/test_j04_freeze.py::now_text', 'tests/test_panel_freeze.py::now_text',
+        'tests/test_recovery_freeze.py::now_text', 'tests/test_mda_freeze.py::now_text', 'tests/test_ex06_freeze.py::now_text',
+        'tests/test_mda_freeze.py::test_F01A_the_change_set_is_exactly_the_declared_files_and_no_trading_data_layer_or_security_file_changed')},
+    'tests/test_wave2_pra.py::test_F03_every_bookkeeping_edit_is_pinned_exactly_and_the_ledger_changes_only_the_declared_entries': "T1-U01 (AUTH COORD_745): the undo chain also undoes Train 1's own in-place edits first (undo_t1, innermost, inside undo_b5), so PR A's replay still reads main's text byte for byte",
+    'tests/test_wave2_prb.py::test_F02B_every_changed_test_function_is_declared_and_no_order_or_mode_call_was_added': "T1-U02 (AUTH COORD_745): the undo chain also undoes Train 1's own in-place edits first (undo_t1, innermost, inside undo_b5) before PR B's declared functions are compared",
+    'tests/test_wave2_prb.py::test_F03B_every_bookkeeping_edit_is_pinned_exactly_and_the_ledger_changes_only_the_declared_entries': "T1-U03 (AUTH COORD_745): the undo chain also undoes Train 1's own in-place edits first (undo_t1, innermost, inside undo_b5), so PR B's undo still reads main's text byte for byte",
+    'tests/test_wave2_prc.py::test_F02C_every_changed_test_function_is_declared_and_no_order_or_mode_call_was_added': "T1-U04 (AUTH COORD_745): the undo chain also undoes Train 1's own in-place edits first (undo_t1, innermost, inside undo_b5) before PR C's declared functions are compared",
+    'tests/test_wave2_prc.py::test_F03C_every_bookkeeping_edit_is_pinned_exactly_and_the_ledger_changes_only_the_declared_entries': "T1-U05 (AUTH COORD_745): the undo chain also undoes Train 1's own in-place edits first (undo_t1, innermost, inside undo_b5), including NAV's two node test files, so PR C's undo still reads main's text",
+    'tests/test_wave2_pra_accounting.py::test_TA42_downstream_compatibility_capture_keeps_raw_values_and_the_known_consumers_are_unchanged': "T1-U06 (AUTH COORD_745, completed by AUTH COORD_753): the undo chain of tests/test_forward_paper_610a.py also undoes Train 1's own in-place edit first (undo_t1, innermost, inside undo_b5), so TA42 still compares main's 610a test functions byte for byte",
+    'tests/test_i1_freeze.py::test_F05I_the_frozen_trees_the_contract_the_v1_hash_mdbs_unedited_files_and_the_reviewed_blobs_hold_now': "T1-T01 (AUTH COORD_745, COORD_747): the live frozen-tree diff excludes exactly Train 1's own paths (NEW_T1, EDITED_T1); every other file of every frozen tree is still checked live; owner option (a): the live pin of tests/test_ex06_local_gate.py is compared after undo_t1, byte-exact except Train 1's declared X17 pair, every other live pin unchanged",
+    'tests/test_mdb_freeze.py::test_F06B_design_7a_mdas_freeze_test_reads_mdbs_files_at_a_fixed_commit_and_the_chain_is_unbroken': "T1-A01 (AUTH COORD_745, completed by AUTH COORD_747, owner option (a)): the live pin of tests/test_ex06_local_gate.py is compared after undo_t1, so it stays byte-exact except Train 1's declared X17 pair (pinned by tests/test_t1_freeze.py); every other live pin keeps its unchanged assertion",
+    'tests/test_ec1_freeze.py::test_F05E_the_untouched_sets_and_the_frozen_directories_differ_only_in_ec1s_declared_files': "T1-T04 (AUTH COORD_745, completed by AUTH COORD_747): the live diff of the frozen trees since BASE_EC1 excludes exactly Train 1's own paths (NEW_T1, EDITED_T1); every other file of every frozen tree is still checked live",
+    'tests/test_ao_freeze.py::test_F05A_the_ledger_changes_only_its_declarations_its_two_helpers_and_the_rehashed_entries': "T1-R01 (AUTH COORD_745, completed by AUTH COORD_747, design 7a): AO's ledger-hash check reads frontend/product_ui.js at BASE_T1, like every other Train 1 file; product_ui.js stays live elsewhere so F02A still scans Train 1's lines",
+    'tests/test_lf1_freeze.py::test_F02L_md_eval_engine_verdict_the_frozen_trees_and_the_hashes_are_unchanged': "T1-T02 (AUTH COORD_745): the live frozen-tree diff excludes exactly Train 1's own paths (NEW_T1, EDITED_T1); every other file of every frozen tree is still checked live",
+    'tests/test_mdb_freeze.py::test_F02B_the_reused_packages_and_the_reviewed_md_eval_blobs_are_byte_identical_and_nothing_semantic_is_declared': "T1-T03 (AUTH COORD_745): the live diff of the reused packages, config.py, api, safety and data excludes exactly Train 1's own paths; everything else is still checked live",
+    'tests/test_ao_freeze.py::=EDITED_FUNCTIONS_AO': "T1-D01 (AUTH COORD_745, T1-C7-SECREVIEW section 4): product_ui.js::moreTabs and ::moreHtml are declared; no ::MORE entry; F02A keeps scanning the live product_ui.js, so Train 1's added lines meet every display-only rule",
+    'tests/test_ex06_local_gate.py::test_X17_the_wrapper_is_the_first_code_the_dashboard_runs_and_index_html_is_unchanged': "T1-P01 (AUTH COORD_745): Train 1's four page lines are removed exactly (four in all) before the byte comparison with main, as the notice and J-04's script line are; the rest of the page is still main's byte for byte",
+}
 
 LEDGER = {
-    ".github/ci/pytest_groups.json": "f9f6fe727149316311570e994f8d7ed349cae5ed24f98f1ac237623b43a02c0e",
+    ".github/ci/pytest_groups.json": "b7a1a1415b4687bf55380803a9f6ca6627f5252d074b7b2dc7f9091953d5dae6",
     ".gitignore": "d98fa877f978452439453e434c70117f472256f0da4b4f12cbe79042458ce909",
     "DESIGN_591_EXECUTION_SAFETY.md": "b17c5ce1348305cb6a72fff29c4960aa0b864ec94523d655a1592acc3ac8fcf6",
     "README.md": "9e5c442c1871f41010dfdb379e3eb90c9a34be1470316fc7d9a2f3d95101a562",
@@ -5687,7 +5914,7 @@ LEDGER = {
     "api/routes/execution_safety.py": "937590f34b51cc4210a98f7cced96b80e183aa68e12cd5a9a3cf6f83aba3fd36",
     "api/routes/forward_validation.py": "efc8a89dd8275f5461c35492fc192d7a538e9f16921727af8edda25717a549f2",
     "api/routes/ops_status.py": "5f80dc548368809b88e47a329f51dbadbb81e9dede47ff073e681924ae0b5ec2",
-    "api/server.py": "2f1e067c7e2961c2f2af37cdfa94bbcaf13346128b6d1bd7c1599bab4e66c326",
+    "api/server.py": "da51a044c21d4255ae4083af00b243795f168194d97b8f9a2c76b6fe911a3e40",
     "browser_tests/flows.py": "cd9958bb513d4c20bb87b3bb2d5933609ba2da568b8e7e2e265bf79d38b5e4a3",
     "config.py": "339a99b635146bb07c182a554e5424a4953dbcdb00bab57b39fdd676bfa306ec",
     "database/forward_validation_migrations.py": "73248fe825d0516168dfeccb8301481376e7ce7bf1b456dc535f8e0b7fafb8fb",
@@ -5708,11 +5935,11 @@ LEDGER = {
     "frontend/evidence_research.js": "2e6ceac9e0f975d567e8c948763b7a9002792e0e029efb1f8ed842c958b63e8a",
     "frontend/forward_validation.html": "324c4de9d31afa078ec28398c2bc909b5486a1e5401146954d86307a5afe9e77",
     "frontend/forward_validation.js": "74124aecd609650029f5447a8001d5317423d143ecff7061f4b837028d9b834a",
-    "frontend/index.html": "3d26f6e8daace2f57d2adc2441d0b7fee126807d2ed23a82ae7df2537665c9eb",
+    "frontend/index.html": "a9cb884ee57849fd88b0516ca02e1f3ce532fb20b731fd854bf310d30dc0e1db",
     "frontend/market.js": "4c96c50ebe87f773bba858f91c9780ce3f61583d0a90b3e0172de89826a971d0",
     "frontend/paper_bot.js": "baa58c35cc3b051cc57b3978d4033e7d8f794161d47184eac517b25b65d52200",
     "frontend/product_ui.css": "f0f89d5f2154ae61d1a54f1ccc5da4cee8aa945291342ddfdef9aa5443f4df63",
-    "frontend/product_ui.js": "b85a3cb4dd353f4f5614f89773f351ae264ffb8c87f2a6e9341026f6e237a56a",
+    "frontend/product_ui.js": "56cceb6cd7df72fdee80e85e5962a83f77c1e85c4b9c7947fd0039d288068390",
     "frontend/risk_controls.js": "8156665e3c4c88b0725b035091d063254a3e394de314e5c06fe633bfe95e529c",
     "frontend/trader_render.js": "251d7b043027fd1d9b66f86afe8ffef968a7393332ecd913014811d066b50df4",
     "frontend/trader_view.js": "f64b360dc5d14d5e5afd2961ac51cb0a1215e5d09be45919b08b2f38da509e43",
@@ -5738,8 +5965,8 @@ LEDGER = {
     "tests/alpaca_order_fakes.py": "d73ab423b7444ed61c16a8fe5fc088efb0de8ef1d8b3e17bbad467119e167073",
     "tests/conftest.py": "ba9a3dd90a1aa553cf84d7f82e238fb4d7927216f13dcd1947803dc4093461ad",
     "tests/frontend/forward_validation.test.cjs": "58838711ac9f165b82542539a0d05442191319a1bd8395730eaeb4e41dd4f9b3",
-    "tests/frontend/product_flow.test.cjs": "f3e184a1e2fd0250d81e80fda34425c984b68b20307830c9870f92c651db27bf",
-    "tests/frontend/product_ui.test.cjs": "a223a65f36869d644b465b3b27e45bb153c7c2a42cd9d684bea8b6c4d30e3b4e",
+    "tests/frontend/product_flow.test.cjs": "d9062d255c13ebdf485514c828335b11a9bf21e24bc23f6e33ac9988c27f0f03",
+    "tests/frontend/product_ui.test.cjs": "d6b674f0d22c065e364b02deb11247167231b24351a66a35219fbe14c908934a",
     "tests/frontend/strategy_validation.test.cjs": "21cbd81c764dcd2837c78e09192fc02599c95b8505a10742e42ecba86faf0ba5",
     "tests/frontend/trader_bot.test.cjs": "13e494d83535212b8d401a08e82dfc37756a34c50f7051c1ca44ed36aaa0636a",
     "tests/frontend/trader_proposal.test.cjs": "53a2e1848084a38d2557b3e60a629ad4cc61c9554a23d9ecaa7de239416247ce",
@@ -5764,7 +5991,7 @@ LEDGER = {
     "tests/test_research_flow_47.py": "5cf98db72e303989d88e77963638844ee6ccbdd24026d34549e4551d6509e39d",
     "tests/test_rotation_handoff_47.py": "cf4647f735b103e95634c514a13e7c8c7840e5a14b598fe4688a2b5124c7fe20",
     "tests/test_setups_58.py": "6a5dc561a301f7550ca2f75d88d013f5e5aad056ef05e112769f1233a5569c2e",
-    "tests/test_strategy_validation_62.py": "c77bcb5567e3edefe8bb6c58383db0a88e898e6259090dfa5d94b26c71001fbf",
+    "tests/test_strategy_validation_62.py": "6372ef348af936600e6daa285322199af242d72d74c7e74228bf5cf03560e171",
     "tests/test_trader_view_55.py": "8f1a1f85ea60a188d677478b85e97df523c1a013c40d650a2724ca22bd5fd19a",
     "tests/test_trader_view_561.py": "57a7d0f8c97c73e1299af0c4f812d409de0015fec43be3d2b9d1ad3a190c87a0",
     "tests/test_windows_runner_60.py": "04d3935349aabb343def9c3fc415088d0db058c939a97fb9ee4ed9060ce56b99",
@@ -6164,6 +6391,25 @@ def undo_b5(rel: str, text: str) -> str:
     """`text` (a current test file) with B5's exact in-place edits undone (last first): as at BASE_B5. Any other file passes through."""
     text = _norm(text)
     for old, new in reversed(UNDO_B5.get(rel, [])):
+        assert text.count(new) == 1, (rel, new[:80])
+        text = text.replace(new, old)
+    return text
+
+
+def pre_t1(rel: str, text: str) -> str:
+    """`text` (a current file) as main left it at BASE_T1 when Train 1 changed it on purpose (SEMANTIC_T1, empty by AC-5): an older freeze test reads
+    that text, where it passed. tests/test_t1_freeze.py holds the delta. Any other file passes through."""
+    if rel not in SEMANTIC_T1:
+        return text
+    out = subprocess.run(["git", "show", f"{BASE_T1}:{rel}"], cwd=ROOT, capture_output=True)
+    assert out.returncode == 0, f"{rel} is not in {BASE_T1} (fetch-depth 0 is required)"
+    return _norm(out.stdout.decode("utf-8"))
+
+
+def undo_t1(rel: str, text: str) -> str:
+    """`text` (a current test file) with Train 1's exact in-place edits undone (last first): as at BASE_T1. Any other file passes through."""
+    text = _norm(text)
+    for old, new in reversed(UNDO_T1.get(rel, [])):
         assert text.count(new) == 1, (rel, new[:80])
         text = text.replace(new, old)
     return text

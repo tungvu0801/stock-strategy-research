@@ -591,7 +591,9 @@ def test_X17_the_wrapper_is_the_first_code_the_dashboard_runs_and_index_html_is_
     page, notices = re.subn(r'(?m)^<div id="pui-boot-notice" class="pui-boot-notice" role="alert">[^\n<]*\n<code>curl\.exe [^\n<]*</code>\nMore in README\.md, "Emergency Stop fallback"\.</div>\n', "", page)
     # J-04: the one script line the page adds, directly after app.js (pinned line by line by tests/test_j04_freeze.py F03J), removed here exactly once
     page, priority = re.subn(r'(?m)^<script src="stop_priority\.js"></script>\n', "", page)
-    assert notices == 1 and priority == 1 and page.encode("utf-8") == base.replace(b"\r\n", b"\n")
+    # Train 1: its four page lines (pinned line by line by tests/test_t1_freeze.py), removed here, four in all
+    page, t1_lines = re.subn(r'(?m)^(<link rel="stylesheet" href="scanner_view\.css" />|  <button class="tab-btn" data-tab="scanner">Scanner</button>|  <section id="tab-scanner" class="tab-panel"></section>|<script src="scanner_view\.js"></script>)\n', "", page)
+    assert notices == 1 and priority == 1 and t1_lines == 4 and page.encode("utf-8") == base.replace(b"\r\n", b"\n")
     html = base.decode("utf-8")
     assert re.findall(r'<script src="([^"]+)"', html)[0] == "app.js"
     assert re.findall(r'<script src="([^"]+)"', (ROOT / "frontend" / "index.html").read_text(encoding="utf-8"))[:2] == ["app.js", "stop_priority.js"]   # J-04: the wrapper still runs first
