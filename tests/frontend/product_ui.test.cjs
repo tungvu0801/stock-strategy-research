@@ -62,7 +62,7 @@ test("1 four primary sections, TRADE first and default, each hosted by a legacy 
   assert.deepEqual(PUI.NAV.map((n) => [n.id, n.label]), [["trade", "TRADE"], ["positions", "POSITIONS"], ["activity", "ACTIVITY"], ["more", "MORE"]]);
   assert.equal(PUI.DEFAULT, "trade");
   for (const n of PUI.NAV) assert.ok(HTML.includes(`id="tab-${n.host}"`), n.host);
-  assert.equal(LEGACY_TABS.length, 13);                                             // every legacy tab is still in the markup (functionality preserved)
+  assert.equal(LEGACY_TABS.length, 14);                                            // every legacy tab is still in the markup (functionality preserved)
   assert.match(CSS, /body\.pui nav\.tabs \{ display: none; \}/);
   assert.match(CSS, /body\.pui \.disclaimer \{ display: none; \}/);
   assert.match(CSS, /body\.pui #tab-paper \.unavailable-panel \{ display: none; \}/);
@@ -77,6 +77,8 @@ test("2 MORE reaches every legacy workspace that is not one of the four hosts, i
   assert.deepEqual(PUI.MORE[2].items.map((i) => i.label), ["Risk", "Automation", "Notifications", "Advanced configuration"]);
   const h = PUI.moreHtml(PUI.moreGroups([{ view: "fit", label: "Strategy Fit" }]));
   assert.ok(h.includes('data-pui-more="tab:strategy"') && h.includes('data-pui-more="action:lab"') && h.includes('data-pui-more="tab:agent"') && h.includes('data-pui-more="action:settings"'));   // Stage 6.1.2: the lab workspaces are listed inside the registry panel
+  assert.ok(h.includes('data-pui-more="tab:scanner"'));                                                          // COORD_729/1: MORE › Research › Market Scanner
+  assert.ok(h.includes('data-pui-more="tab:setups">Research Setups</button><button type="button" data-pui-more="tab:scanner">Market Scanner</button></details>') && h.split('data-pui-more="tab:scanner"').length === 2);   // T1: Market Scanner is the last Research item, once
   assert.ok(h.includes('href="forward_validation.html"') && h.includes("Robinhood, read only") && h.includes("Secrets are never shown") && !words.test(text(h)));
 });
 

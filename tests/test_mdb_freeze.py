@@ -161,7 +161,7 @@ def test_F01B_the_change_set_is_exactly_the_declared_files_and_no_production_fil
 
 
 def test_F02B_the_reused_packages_and_the_reviewed_md_eval_blobs_are_byte_identical_and_nothing_semantic_is_declared():
-    assert subprocess.run(["git", "diff", "--quiet", FL.BASE_MDB, "--", *REUSED_UNCHANGED, "config.py", "api", "safety", "data"], cwd=ROOT).returncode == 0
+    assert subprocess.run(["git", "diff", "--quiet", FL.BASE_MDB, "--", *REUSED_UNCHANGED, "config.py", "api", "safety", "data", *(f":(exclude){p}" for p in sorted(FL.NEW_T1 | FL.EDITED_T1))], cwd=ROOT).returncode == 0   # Train 1's own files: tests/test_t1_freeze.py
     assert subprocess.run(["git", "diff", "--quiet", FL.BASE_MDB, FL.BASE_EXEC1, "--", "execution"], cwd=ROOT).returncode == 0   # EXEC-P1 C1 (design 7a): execution/ as C1 found it
     assert set(_git("diff", "--name-only", FL.BASE_EXEC1, FL.BASE_EC1, "--", "execution").split()) <= FL.NEW_EXEC1 | FL.EDITED_EXEC1          # ... and from then to BASE_EC1 only C1's declared files
     assert set(_git("diff", "--name-only", FL.BASE_EC1, "--", "execution").split()) <= FL.NEW_EC1 | FL.EDITED_EC1                             # HDR-1 EC-1 (design 7a): since BASE_EC1 only EC-1's declared files
@@ -260,4 +260,4 @@ def test_F06B_design_7a_mdas_freeze_test_reads_mdbs_files_at_a_fixed_commit_and_
     mdb = changed_files(FL.BASE_MDB)
     assert whole == (mda | mdb) - {p for p in mda & mdb if p in in_mda_base and now_text(p) == at(FL.BASE_MDA, p)}, sorted(whole ^ (mda | mdb))
     for rel in LIVE_PINS:
-        assert now_text(rel) == at_base(rel), rel                                               # the live security pins are not edited
+        assert (FL.undo_t1(rel, now_text(rel)) if rel == "tests/test_ex06_local_gate.py" else now_text(rel)) == at_base(rel), rel                                               # the live security pins are not edited

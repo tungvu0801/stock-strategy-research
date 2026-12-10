@@ -1,0 +1,14 @@
+/* Market Scanner V1 view (Train 1). Styles only the content of #tab-scanner. */
+#tab-scanner [hidden] { display: none !important; }
+#tab-scanner .scanner-bar { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+#tab-scanner .scanner-bar h2 { margin: 0; }
+#tab-scanner .scanner-status { font-weight: 600; margin: 4px 0; }
+#tab-scanner .scanner-asof { margin: 4px 0; opacity: 0.8; }
+#tab-scanner .scanner-warning { margin: 4px 0; padding: 6px 10px; border-left: 4px solid #b26a00; background: rgba(178, 106, 0, 0.12); }
+#tab-scanner .scanner-empty { margin: 4px 0; padding: 6px 10px; border-left: 4px solid #6b7280; background: rgba(107, 114, 128, 0.12); }
+#tab-scanner .scanner-observational,
+#tab-scanner .scanner-disclaimer { margin: 4px 0; font-size: 0.9em; opacity: 0.85; }
+#tab-scanner .scanner-table { border-collapse: collapse; width: 100%; margin: 4px 0 16px; }
+#tab-scanner .scanner-table th,
+#tab-scanner .scanner-table td { padding: 4px 8px; text-align: left; border-bottom: 1px solid rgba(128, 128, 128, 0.3); white-space: nowrap; }
+#tab-scanner .scanner-watchlist { margin: 4px 0; padding-left: 20px; }

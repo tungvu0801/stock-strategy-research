@@ -43,6 +43,7 @@ from api.routes import forward_validation  # Stage 6.1: forward paper validation
 from api.routes import strategy_registry  # Stage 6.1.2: Strategy Lab registry + Strategy Standard v1 (GET only) - describes the setups -> proposals -> safety -> execution strategy; no order path
 from api.routes import unified_portfolio  # Stage 6.9: unified portfolio (GET only) - Alpaca PAPER + Robinhood READ-ONLY holdings, exposure; no write path
 from api.routes import decision_flow  # Stage 6.10C: agent decision flow (GET only) - read-only cycles, READY checks and decision history from persisted rows; no write path
+from api.routes import scanner_feed  # Train 1: Market Scanner V1 feed + Dynamic Watchlist (GET only) - saved scan documents, observational; no order path
 from database.database import get_db
 from models.schemas import HealthResponse
 
@@ -210,6 +211,7 @@ app.include_router(forward_validation.router)  # Stage 6.1: forward paper valida
 app.include_router(strategy_registry.router)  # Stage 6.1.2: strategy registry + Strategy Standard v1 (GET only) - the setups -> proposals -> safety gate -> execution strategy described, never executed
 app.include_router(unified_portfolio.router)  # Stage 6.9: unified portfolio (GET only) - Robinhood is read only and never an execution broker
 app.include_router(decision_flow.router)  # Stage 6.10C: agent decision flow (GET only) - a read-only projection of persisted rows; no write path, no broker call
+app.include_router(scanner_feed.router)  # Train 1: scanner feed + dynamic watchlist (GET only) - research candidates only, nothing ordered or persisted
 # >>> Evidence refresh, Stage 5.4.2
 from api.routes import evidence_refresh as _evidence_refresh_routes  # noqa: E402 - evidence refresh status (GET only): mode, thread, plan; never builds
 app.include_router(_evidence_refresh_routes.router)

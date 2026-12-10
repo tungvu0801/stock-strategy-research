@@ -35,13 +35,22 @@ def at_base(rel):
     return TR.at(FL.BASE_B5, rel)
 
 
+T1_MOVED = tuple(sorted(FL.EDITED_T1 - {"tests/test_b5_freeze.py"}))   # Train 1 (design 7a): its edited files, read at BASE_T1
+
+
+def at_t1(rel):
+    return TR.at(FL.BASE_T1, rel)
+
+
 def now_text(rel):
+    if rel in T1_MOVED:
+        return at_t1(rel)
     return (ROOT / rel).read_text(encoding="utf-8").replace("\r\n", "\n")
 
 
 def changed_files():
-    c = set(_git("diff", "--name-only", FL.BASE_B5).split()) | set(_git("ls-files", "--others", "--exclude-standard").split())
-    return {p for p in c if not p.startswith(SCRATCH) and (ROOT / p).exists()}
+    # Train 1 (design 7a): B5's side is the fixed diff from BASE_B5 to BASE_T1; the working tree's change set belongs to tests/test_t1_freeze.py
+    return set(_git("diff", "--name-only", FL.BASE_B5, FL.BASE_T1).split())
 
 
 # ============================================================================================================ F01B5
@@ -80,10 +89,10 @@ def test_F07B5_the_ci_manifest_gains_exactly_the_two_new_files_in_core_and_the_l
     i = base_groups["core"]["files"].index("test_automation_37.py") + 1
     assert base_groups["core"]["files"][i] == "test_backtest_32.py"
     assert groups["core"] == {**base_groups["core"], "files": base_groups["core"]["files"][:i] + ["test_b5_freeze.py", "test_b5_watchlist_card.py"] + base_groups["core"]["files"][i:]}
-    assert FL.LEDGER[CI] == FL.sha(now_text(CI))
+    assert FL.ledger_at(FL.BASE_T1)[CI] == FL.sha(now_text(CI))   # Train 1 (design 7a): B5's hash against its text, both at BASE_T1
     h = TI._ci_helper()
     total = sum(len(v["files"]) for v in h.load().values())
-    assert h.problems(h.load()) == [] and total == sum(len(v["files"]) for v in base_groups.values()) + 2 == len(h.discovered())
+    assert h.problems(h.load()) == [] and total == sum(len(v["files"]) for v in base_groups.values()) + 2 + len({p for p in FL.NEW_T1 if p.startswith("tests/test_")}) == len(h.discovered())
 
 
 # ============================================================================================================ F08B5

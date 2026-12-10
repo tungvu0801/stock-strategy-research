@@ -433,6 +433,11 @@ EDITED_FUNCTIONS_AO = {                                                         
                                      "line (listeners, and in M2c the help button and closed panel through aoMountHelp); both timers and every read are main's",
     "frontend/product_ui.js::confirmHtml": "M2b S3b (AC8.3): the dialog is named by its title and described by its text (aria-labelledby / aria-describedby and "
                                            "two ids from the key); confirm_html_main pins everything else (role, data-pui keys, buttons, texts) to main byte for byte",
+    # Train 1 (AUTH COORD_745, T1-C7 escape fix): MORE reaches the new scanner tab; the MORE constant itself is unchanged
+    "frontend/product_ui.js::moreTabs": "Train 1: the MORE tab list also returns the scanner tab (.concat([\"scanner\"])), a fixed literal; no read, write, "
+                                        "listener or action",
+    "frontend/product_ui.js::moreHtml": "Train 1: the Research group gets one static Market Scanner button (data-pui-more=\"tab:scanner\", fixed text, "
+                                        "no value interpolated); the other groups, items and the settings note are main's",
     "frontend/trader_render.js::proposalHtml": "M1 (D3): the Trade Review explanation says reviewing submits nothing while Paper Auto may record an entry "
                                                "intent from the proposal, plus one static note under Dismiss; the buttons, status line and pinned texts are main's",
     # P1 (chart timeframes): the two draw paths and the footnote of trader_view.js; no socket, request, subscription or control change
@@ -627,11 +632,14 @@ def at_base(rel):
 
 
 EC1_MOVED = tuple(sorted(FL.EDITED_EC1 - {"tests/test_ao_freeze.py"}))   # HDR-1 EC-1 (design 7a): its edited files, read at BASE_EC1
+T1_MOVED = tuple(sorted(FL.EDITED_T1 - {"tests/test_ao_freeze.py", "frontend/product_ui.js"}))   # Train 1 (design 7a): its edited files, read at BASE_T1; product_ui.js stays live so F02A scans Train 1's lines
 
 
 def now_text(rel):
     if rel in EC1_MOVED:
         return at(FL.BASE_EC1, rel)
+    if rel in T1_MOVED:
+        return at(FL.BASE_T1, rel)
     return (ROOT / rel).read_text(encoding="utf-8").replace("\r\n", "\n")
 
 
@@ -1516,7 +1524,7 @@ def test_F05A_the_ledger_changes_only_its_declarations_its_two_helpers_and_the_r
     rehashed = {k for k in main_ledger if main_ledger[k] != ledger[k]}
     assert rehashed == {k for k in main_ledger if k in FL.EDITED_AO}, sorted(rehashed ^ {k for k in main_ledger if k in FL.EDITED_AO})
     for rel in rehashed | FL.NEW_LEDGER_AO:
-        assert ledger[rel] == FL.sha(now_text(rel)) == FL.ledger_at(FL.BASE_EC1)[rel], rel   # HDR-1 EC-1 (design 7a): AO's hashes against its texts, both at BASE_EC1
+        assert ledger[rel] == FL.sha(at(FL.BASE_T1, rel) if rel == "frontend/product_ui.js" else now_text(rel)) == FL.ledger_at(FL.BASE_EC1)[rel], rel   # HDR-1 EC-1 (design 7a): AO's hashes against its texts, both at BASE_EC1
     start = fl.index("\n\nTask AO, the trading terminal UI upgrade (") + 1
     rebuilt = fl.replace(fl[start:fl.index('"""', start)], "", 1)
     rebuilt = rebuilt.replace(rebuilt[rebuilt.index("BASE_AO = "):rebuilt.index("\nLEDGER = {\n") + 1], "", 1)

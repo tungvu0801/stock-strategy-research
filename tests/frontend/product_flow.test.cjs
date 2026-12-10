@@ -50,7 +50,7 @@ const cardOf = (html, key) => { const i = html.indexOf(`data-pui-card="${key}"`)
 
 test("1 exactly four primary sections; no legacy tab is a peer of them; the legacy bar stays hidden by the shell", () => {
   assert.deepEqual(PUI.NAV.map((n) => n.label), ["TRADE", "POSITIONS", "ACTIVITY", "MORE"]);
-  assert.equal(LEGACY_LABELS.length, 13);
+  assert.equal(LEGACY_LABELS.length, 14);
   for (const l of LEGACY_LABELS) assert.ok(!PUI.NAV.some((n) => n.label === l.toUpperCase() || n.label === l), l);          // Dashboard, Paper Trades, Trader View … are not peer navigation
   assert.match(CSS, /body\.pui nav\.tabs \{ display: none; \}/);
   assert.equal(JS.match(/const NAV = \[(.*?)\];/s)[1].match(/label: "/g).length, 4);
@@ -91,6 +91,7 @@ test("3 MORE: three collapsed groups (Research / System / Settings), every legac
   assert.equal(h.match(/data-pui-group=/g).length, 3);
   for (const a of ["action:lab", "action:health", "action:data", "action:logs", "action:risk", "action:automation", "action:notifications", "action:settings", "tab:strategy", "tab:history", "tab:setups", "tab:agent", "tab:portfolio"]) assert.ok(h.includes(`data-pui-more="${a}"`), a);
   assert.ok(h.includes('data-pui-more="forward_validation.html"') && h.includes("Robinhood, read only"));
+  assert.ok(h.includes('data-pui-more="tab:scanner"'));                                                                  // COORD_729/1: MORE › Research › Market Scanner
   assert.ok(PUI.moreHtml(groups, { research: true }).includes('data-pui-group="Research" open>'));
   assert.ok(!h.includes("Tools") || !/data-pui-group="Tools"/.test(h));
 });

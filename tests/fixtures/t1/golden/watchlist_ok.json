@@ -1,0 +1,13 @@
+{
+ "contract": "t1_dynamic_watchlist_v1",
+ "status": "OK",
+ "as_of": "2026-12-08T15:00:00+00:00",
+ "entries": [
+  {"symbol": "AAA", "sources": ["MANUAL", "SCANNER"], "horizons": ["INTRADAY", "SWING"], "intraday_rank": 1},
+  {"symbol": "BBB", "sources": ["SCANNER"], "horizons": ["INTRADAY"], "intraday_rank": 2},
+  {"symbol": "DDD", "sources": ["SCANNER"], "horizons": ["SWING"], "intraday_rank": null},
+  {"symbol": "ZZZ", "sources": ["MANUAL"], "horizons": [], "intraday_rank": null}
+ ],
+ "disclaimer": "Research candidates only: not buy or sell recommendations, not strategy signals and not orders.",
+ "observational": true
+}

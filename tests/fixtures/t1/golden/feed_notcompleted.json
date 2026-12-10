@@ -1,0 +1,11 @@
+{
+ "contract": "t1_scanner_feed_v1",
+ "status": "NOT_COMPLETED",
+ "scan": {"version": "market_scan_v1", "as_of": "2026-12-08T15:00:00+00:00", "feed": "iex", "session": "REG", "session_date": "2026-12-08",
+          "run_status": "BLOCKED", "run_codes": ["QUALITY_BLOCK"], "scan_sha256": "3333333333333333333333333333333333333333333333333333333333333333", "file": "scan_2026-12-08.json"},
+ "age_minutes": 90,
+ "horizons": {"INTRADAY": {"candidates": [], "ineligible_count": 1}, "SWING": {"candidates": [], "ineligible_count": 1}},
+ "skipped": [],
+ "disclaimer": "Research candidates only: not buy or sell recommendations, not strategy signals and not orders.",
+ "observational": true
+}
