@@ -5684,7 +5684,7 @@ NEW_T1 = {'api/routes/scanner_feed.py', 'frontend/scanner_view.css', 'frontend/s
           'tests/fixtures/t1/golden/feed_ok.json', 'tests/fixtures/t1/golden/feed_stale.json', 'tests/fixtures/t1/golden/watchlist_ok.json',
           'tests/fixtures/t1/golden/watchlist_stale.json', 'tests/fixtures/t1/ok/scan_2026-12-07.json', 'tests/fixtures/t1/ok/scan_2026-12-08.json',
           'tests/fixtures/t1/ok/scan_broken.json'}   # Train 1: the GET-only scanner feed, its view, its tests and fixtures, and the T1 freeze pins (all CI core)
-EDITED_T1 = {'.github/ci/pytest_groups.json', 'api/server.py', 'frontend/index.html', 'frontend/product_ui.js', 'tests/freeze_ledger.py',
+EDITED_T1 = {'.github/ci/pytest_groups.json', 'api/server.py', 'browser_tests/flows.py', 'frontend/index.html', 'frontend/product_ui.js', 'tests/freeze_ledger.py',
              'tests/frontend/product_flow.test.cjs', 'tests/frontend/product_ui.test.cjs',
              'tests/test_ao_freeze.py', 'tests/test_b5_freeze.py', 'tests/test_bot_activity_68.py', 'tests/test_chart_empty_state_611fix.py',
              'tests/test_decision_flow_610c.py', 'tests/test_ec1_freeze.py', 'tests/test_engine_health_610d.py', 'tests/test_evidence_gate_541.py',
@@ -5915,7 +5915,7 @@ LEDGER = {
     "api/routes/forward_validation.py": "efc8a89dd8275f5461c35492fc192d7a538e9f16921727af8edda25717a549f2",
     "api/routes/ops_status.py": "5f80dc548368809b88e47a329f51dbadbb81e9dede47ff073e681924ae0b5ec2",
     "api/server.py": "da51a044c21d4255ae4083af00b243795f168194d97b8f9a2c76b6fe911a3e40",
-    "browser_tests/flows.py": "cd9958bb513d4c20bb87b3bb2d5933609ba2da568b8e7e2e265bf79d38b5e4a3",
+    "browser_tests/flows.py": "23a564def8548e8b9e1bd39e966059fad778c148753e37f391d5ea49316142e2",
     "config.py": "339a99b635146bb07c182a554e5424a4953dbcdb00bab57b39fdd676bfa306ec",
     "database/forward_validation_migrations.py": "73248fe825d0516168dfeccb8301481376e7ce7bf1b456dc535f8e0b7fafb8fb",
     "evidence/sources/sec_edgar.py": "ede7c133a055785fc1c4579c823bc85dbf6e02856da7d1d9257a0e90822c08db",

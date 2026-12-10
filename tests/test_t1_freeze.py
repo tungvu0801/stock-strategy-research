@@ -65,10 +65,10 @@ def test_F01T1_the_change_set_is_exactly_the_declared_files_with_no_deletion():
     in_base = set(_git("ls-tree", "-r", "--name-only", FL.BASE_T1).split())
     assert {p for p in changed if p not in in_base} == FL.NEW_T1 and {p for p in changed if p in in_base} == FL.EDITED_T1 and not FL.NEW_T1 & FL.EDITED_T1
     assert not _git("diff", "--name-only", "--diff-filter=D", FL.BASE_T1).split()
-    assert {p for p in FL.EDITED_T1 if not p.startswith(("tests/", ".github/"))} == PROD_T1                # the three production edits
+    assert {p for p in FL.EDITED_T1 if not p.startswith(("tests/", ".github/")) and p != "browser_tests/flows.py"} == PROD_T1   # the three production edits; flows.py: T1-CIFIX (AUTH COORD_768), pinned by F02T1
     assert {p for p in FL.NEW_T1 if not p.startswith("tests/")} == NEW_PROD_T1                           # the GET-only feed and its view
     assert {p for p in FL.NEW_T1 | FL.EDITED_T1 if p.startswith(".github/")} == {CI}                       # P-4(T1): no workflow, no other .github file
-    assert not {p for p in FL.NEW_T1 | FL.EDITED_T1 if p.startswith(FORBIDDEN_T1)}
+    assert not {p for p in FL.NEW_T1 | FL.EDITED_T1 if p.startswith(FORBIDDEN_T1) and p != "browser_tests/flows.py"}   # T1-CIFIX (AUTH COORD_768): that one path only, pinned by F02T1
     assert FL.SEMANTIC_T1 == {} and FL.INSTRUMENTATION_T1 == {} and FL.NEW_LEDGER_T1 == set()
 
 
@@ -84,6 +84,17 @@ def test_F02T1_the_production_edits_are_exactly_the_declared_lines():
     assert ops == [("replace", 446, 447, 446, 447), ("replace", 957, 958, 957, 958)], ops              # T1-C7: one line in moreTabs, one in moreHtml
     assert now[446].lstrip().startswith("function moreTabs() {") and now[446].count(MORE_TABS_ADD) == 1 and now[446].replace(MORE_TABS_ADD, "", 1) == base[446]
     assert now[957].count(MORE_HTML_ADD) == 1 and now[957].replace(MORE_HTML_ADD, "", 1) == base[957]   # a static button, no value interpolated
+    base, now, ops = line_ops("browser_tests/flows.py")                                                   # T1-CIFIX (AUTH COORD_768): product_flow's two harness checks, whole lines
+    assert ops == [("replace", 3339, 3341, 3339, 3341), ("replace", 3379, 3382, 3379, 3382)], ops
+    edits = [(3339, "the thirteen legacy tabs", "the fourteen legacy tabs"), (3340, "[PF_NAV, 13, False, 0]", "[PF_NAV, 14, False, 0]"),
+             (3379, "its four items only (Strategy Lab, Backtests, Research History, Research Setups)",
+              "its five items only (Strategy Lab, Backtests, Research History, Research Setups, Market Scanner)"),
+             (3380, '"tab:history", "tab:setups"]', '"tab:history", "tab:setups", "tab:scanner"]'), (3381, ") == 4 and ", ") == 5 and "), (3381, ") == 4, ", ") == 5, ")]
+    expected = list(base)
+    for i, old, new in edits:
+        assert expected[i].count(old) == 1, (i, old)
+        expected[i] = expected[i].replace(old, new)
+    assert now == expected                                                                                # every other line of flows.py is main's, byte for byte; both checks stay exact equality
 
 
 # ============================================================================================================ F07T1
@@ -142,7 +153,7 @@ def test_F12T1_the_ledger_changes_only_the_t1_block_its_two_helpers_and_the_reha
     led = lambda t: t[t.index("\nLEDGER = {\n") + 1:t.index("}\n", t.index("\nLEDGER = {\n")) + 2]  # noqa: E731
     main_ledger, ledger = ast.literal_eval(led(main_fl)[len("LEDGER = "):]), ast.literal_eval(led(fl)[len("LEDGER = "):])
     want = {k for k in main_ledger if k in FL.EDITED_T1}
-    assert want == PROD_T1 | {CI, "tests/frontend/product_flow.test.cjs", "tests/frontend/product_ui.test.cjs", "tests/test_strategy_validation_62.py"}, sorted(want)
+    assert want == PROD_T1 | {CI, "browser_tests/flows.py", "tests/frontend/product_flow.test.cjs", "tests/frontend/product_ui.test.cjs", "tests/test_strategy_validation_62.py"}, sorted(want)
     bad = sorted((rel, FL.sha(now_text(rel))) for rel in want if ledger.get(rel) != FL.sha(now_text(rel)))
     assert not bad, "re-hash these LEDGER entries:\n" + "\n".join(f'    "{r}": "{h}",' for r, h in bad)
     assert set(ledger) == set(main_ledger) and {k for k in main_ledger if main_ledger[k] != ledger[k]} == want

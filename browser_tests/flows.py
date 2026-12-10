@@ -3337,8 +3337,8 @@ def product_flow(c: Ctx):
     _pf_trade(c)
     nav = c.js("[...document.querySelectorAll('#pui-nav > button')].map((b) => [b.dataset.puiNav, b.innerText.trim()])")
     legacy = c.js("[...document.querySelectorAll('nav.tabs .tab-btn')].map((b) => b.innerText.trim())")
-    c.r.eq("exactly four primary sections, the thirteen legacy tabs present in the markup but hidden (never peer navigation)",
-           [nav, len(legacy), c.js("__tvVisible('nav.tabs')"), c.js(f"{PF_VISIBLE}('nav.tabs .tab-btn')")], [PF_NAV, 13, False, 0])
+    c.r.eq("exactly four primary sections, the fourteen legacy tabs present in the markup but hidden (never peer navigation)",
+           [nav, len(legacy), c.js("__tvVisible('nav.tabs')"), c.js(f"{PF_VISIBLE}('nav.tabs .tab-btn')")], [PF_NAV, 14, False, 0])
     focus = _pf_focus(c)
     strat = c.js("__tvText('#pui-cards [data-pui-strategy]')") or ""
     reg = c.http("GET", "/api/strategy-registry")
@@ -3377,9 +3377,9 @@ def product_flow(c: Ctx):
     c.r.eq("MORE: exactly Research / System / Settings, all collapsed on arrival (progressive disclosure), no item shown yet",
            [groups_m, c.js(f"{PF_SHOWN}('#pui-more [data-pui-more]')"), c.js("document.querySelectorAll('#pui-more [data-pui-more]').length") >= 15], [[["Research", False], ["System", False], ["Settings", False]], 0, True])
     c.step("__click('#pui-more details[data-pui-group=\"Research\"] > summary')", "!!document.querySelector('#pui-more details[data-pui-group=\"Research\"][open]')", 10)
-    c.r.check("MORE: opening Research shows its four items only (Strategy Lab, Backtests, Research History, Research Setups)",
-              c.js("[...document.querySelectorAll('#pui-more details[data-pui-group=\"Research\"] [data-pui-more]')].map((e) => e.dataset.puiMore)") == ["action:lab", "tab:strategy", "tab:history", "tab:setups"]
-              and c.js(f"{PF_SHOWN}('#pui-more [data-pui-more]')") == 4 and c.js(f"{PF_VISIBLE}('#pui-more details[data-pui-group=\"Research\"] > button')") == 4, c.js(f"{PF_SHOWN}('#pui-more [data-pui-more]')"))
+    c.r.check("MORE: opening Research shows its five items only (Strategy Lab, Backtests, Research History, Research Setups, Market Scanner)",
+              c.js("[...document.querySelectorAll('#pui-more details[data-pui-group=\"Research\"] [data-pui-more]')].map((e) => e.dataset.puiMore)") == ["action:lab", "tab:strategy", "tab:history", "tab:setups", "tab:scanner"]
+              and c.js(f"{PF_SHOWN}('#pui-more [data-pui-more]')") == 5 and c.js(f"{PF_VISIBLE}('#pui-more details[data-pui-group=\"Research\"] > button')") == 5, c.js(f"{PF_SHOWN}('#pui-more [data-pui-more]')"))
     c.no_overflow("product flow, MORE")
     c.shot("product_flow_more")
     _pf_readonly(c, xsvc, sim, intents0, posts0, mode0, errs0, "product flow")
