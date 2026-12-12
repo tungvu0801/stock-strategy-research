@@ -1,0 +1,20 @@
+{
+  "contract": "t2_data_quality_v1",
+  "status": "OK",
+  "as_of": "2026-12-10T21:00:00+00:00",
+  "datasets": [
+    {"name": "<svg onload=alert(1)>", "source": "ALPACA SINGLE_VENUE:IEX", "result": "WARN", "coverage_pct": 95.0, "first_date": "2026-11-23", "last_date": "2026-12-10",
+     "expected_days": 20, "missing_days": 1, "stale_days": null, "checks": [{"id": "DAY_JUMP_UNCLASSIFIED", "status": "WARN", "count": 1}]},
+    {"name": "ALPACA SINGLE_VENUE:IEX 33333333", "source": "ALPACA SINGLE_VENUE:IEX", "result": "BLOCK", "coverage_pct": 100.0, "first_date": "2026-11-24", "last_date": "2026-12-08",
+     "expected_days": 10, "missing_days": 0, "stale_days": null,
+     "checks": [{"id": "CORPORATE_ACTION_UNACCOUNTED", "status": "WARN", "count": 1}, {"id": "DUPLICATE_KEY", "status": "FAIL", "count": 1}]},
+    {"name": "Benchmarks", "source": "ALPACA SINGLE_VENUE:IEX", "result": "INSUFFICIENT_DATA", "coverage_pct": null, "first_date": null, "last_date": null,
+     "expected_days": 0, "missing_days": 0, "stale_days": null, "checks": []},
+    {"name": "Daily bars, core 3", "source": "ALPACA SINGLE_VENUE:IEX", "result": "PASS", "coverage_pct": 100.0, "first_date": "2026-11-24", "last_date": "2026-12-09",
+     "expected_days": 30, "missing_days": 0, "stale_days": null, "checks": []}
+  ],
+  "summary": {"pass": 1, "warn": 1, "fail": 1},
+  "scanner_feed": {"status": "NO_SCAN", "age_minutes": null},
+  "disclaimer": "Data facts only: coverage and check counts of research data builds; no prices, no performance and no advice.",
+  "observational": true
+}

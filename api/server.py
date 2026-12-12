@@ -44,6 +44,7 @@ from api.routes import strategy_registry  # Stage 6.1.2: Strategy Lab registry +
 from api.routes import unified_portfolio  # Stage 6.9: unified portfolio (GET only) - Alpaca PAPER + Robinhood READ-ONLY holdings, exposure; no write path
 from api.routes import decision_flow  # Stage 6.10C: agent decision flow (GET only) - read-only cycles, READY checks and decision history from persisted rows; no write path
 from api.routes import scanner_feed  # Train 1: Market Scanner V1 feed + Dynamic Watchlist (GET only) - saved scan documents, observational; no order path
+from api.routes import data_quality  # Train 2: data quality feed (GET only) - HDR quality report facts, observational; no store, no order path
 from database.database import get_db
 from models.schemas import HealthResponse
 
@@ -212,6 +213,9 @@ app.include_router(strategy_registry.router)  # Stage 6.1.2: strategy registry +
 app.include_router(unified_portfolio.router)  # Stage 6.9: unified portfolio (GET only) - Robinhood is read only and never an execution broker
 app.include_router(decision_flow.router)  # Stage 6.10C: agent decision flow (GET only) - a read-only projection of persisted rows; no write path, no broker call
 app.include_router(scanner_feed.router)  # Train 1: scanner feed + dynamic watchlist (GET only) - research candidates only, nothing ordered or persisted
+# Train 2: data quality feed (GET only) - data facts of HDR quality reports, nothing persisted. Registered on the
+# app itself, so that the path is listed in app.routes; the endpoint and its router stay in api/routes/data_quality.py.
+app.add_api_route(data_quality.router.prefix + "/latest", data_quality.get_data_quality, methods=["GET"])
 # >>> Evidence refresh, Stage 5.4.2
 from api.routes import evidence_refresh as _evidence_refresh_routes  # noqa: E402 - evidence refresh status (GET only): mode, thread, plan; never builds
 app.include_router(_evidence_refresh_routes.router)

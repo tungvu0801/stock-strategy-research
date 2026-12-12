@@ -593,7 +593,9 @@ def test_X17_the_wrapper_is_the_first_code_the_dashboard_runs_and_index_html_is_
     page, priority = re.subn(r'(?m)^<script src="stop_priority\.js"></script>\n', "", page)
     # Train 1: its four page lines (pinned line by line by tests/test_t1_freeze.py), removed here, four in all
     page, t1_lines = re.subn(r'(?m)^(<link rel="stylesheet" href="scanner_view\.css" />|  <button class="tab-btn" data-tab="scanner">Scanner</button>|  <section id="tab-scanner" class="tab-panel"></section>|<script src="scanner_view\.js"></script>)\n', "", page)
-    assert notices == 1 and priority == 1 and t1_lines == 4 and page.encode("utf-8") == base.replace(b"\r\n", b"\n")
+    # Train 2: its four Data Quality page lines (pinned line by line by tests/test_t2_freeze.py), removed here, four in all (AUTH COORD_794)
+    page, t2_lines = re.subn(r'(?m)^(<link rel="stylesheet" href="data_quality_view\.css" />|  <button class="tab-btn" data-tab="dataquality">Data Quality</button>|  <section id="tab-dataquality" class="tab-panel"></section>|<script src="data_quality_view\.js"></script>)\n', "", page)
+    assert notices == 1 and priority == 1 and t1_lines == 4 and t2_lines == 4 and page.encode("utf-8") == base.replace(b"\r\n", b"\n")
     html = base.decode("utf-8")
     assert re.findall(r'<script src="([^"]+)"', html)[0] == "app.js"
     assert re.findall(r'<script src="([^"]+)"', (ROOT / "frontend" / "index.html").read_text(encoding="utf-8"))[:2] == ["app.js", "stop_priority.js"]   # J-04: the wrapper still runs first

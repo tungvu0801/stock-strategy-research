@@ -90,6 +90,8 @@ def at_base(rel):
 
 
 def now_text(rel):
+    if rel in FL.EDITED_T2 - {"tests/test_wave2_prc.py"}:   # Train 2 (design 7a): its edited files, read at BASE_T2
+        return subprocess.run(["git", "show", f"{FL.BASE_T2}:{rel}"], cwd=ROOT, capture_output=True, check=True).stdout.decode("utf-8").replace("\r\n", "\n")
     return (ROOT / rel).read_text(encoding="utf-8").replace("\r\n", "\n")
 
 

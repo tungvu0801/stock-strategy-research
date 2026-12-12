@@ -56,6 +56,28 @@ def _golden(name: str):
     return json.loads((FIX / "golden" / name).read_bytes())
 
 
+def _v1(body: dict) -> dict:
+    """D-T2-4 (TRAIN2_TASK.r2 section 1): removes exactly the declared V2 keys where present.
+
+    /latest: top-level ``automation``, per horizon ``ineligible``, per candidate ``state`` and ``reasons``;
+    /watchlist: top-level ``changes``, per entry ``first_seen`` and ``days_listed``. Nothing else changes.
+    """
+    out = {k: v for k, v in body.items() if k not in {"automation", "changes"}}
+    if isinstance(out.get("horizons"), dict):
+        horizons = {}
+        for h, entry in out["horizons"].items():
+            e = {k: v for k, v in entry.items() if k != "ineligible"}
+            if isinstance(e.get("candidates"), list):
+                e["candidates"] = [{k: v for k, v in c.items() if k not in {"state", "reasons"}}
+                                   for c in e["candidates"]]
+            horizons[h] = e
+        out["horizons"] = horizons
+    if isinstance(out.get("entries"), list):
+        out["entries"] = [{k: v for k, v in e.items() if k not in {"first_seen", "days_listed"}}
+                          for e in out["entries"]]
+    return out
+
+
 def _route_module():
     return importlib.import_module("api.routes.scanner_feed")
 
@@ -101,7 +123,8 @@ def test_only_two_get_routes_under_prefix():
             path = PREFIX + path  # route stored relative to the router prefix
         found.add((path, frozenset(getattr(r, "methods", None) or ())))
     assert found == {(f"{PREFIX}/latest", frozenset({"GET"})),
-                     (f"{PREFIX}/watchlist", frozenset({"GET"}))}
+                     (f"{PREFIX}/watchlist", frozenset({"GET"})),
+                     (f"{PREFIX}/history", frozenset({"GET"}))}
 
 
 def test_other_methods_not_allowed(client):
@@ -120,14 +143,14 @@ def test_unknown_path_is_404(client):
 def test_latest_no_scan_equals_golden(client):
     resp = client.get(f"{PREFIX}/latest")
     assert resp.status_code == 200
-    assert resp.json() == _golden("feed_noscan.json")
+    assert _v1(resp.json()) == _golden("feed_noscan.json")
 
 
 def test_latest_missing_scan_dir_is_no_scan(client, scan_dir, monkeypatch):
     _set(monkeypatch, "SCAN_DIR", scan_dir / "missing")
     resp = client.get(f"{PREFIX}/latest")
     assert resp.status_code == 200
-    assert resp.json() == _golden("feed_noscan.json")
+    assert _v1(resp.json()) == _golden("feed_noscan.json")
 
 
 def test_latest_reads_scan_dir_with_current_time(client, scan_dir):
@@ -137,11 +160,11 @@ def test_latest_reads_scan_dir_with_current_time(client, scan_dir):
     assert resp.status_code == 200
     body = resp.json()
     ok = _golden("feed_ok.json")
-    assert set(body) == set(ok)
+    assert set(_v1(body)) == set(ok)
     assert body["contract"] == "t1_scanner_feed_v1" and body["observational"] is True
     assert body["scan"] == ok["scan"]
     assert body["skipped"] == ok["skipped"]
-    assert body["horizons"] == ok["horizons"]
+    assert _v1(body)["horizons"] == ok["horizons"]
     # the current UTC time is used: the 2026-12-08 document is at least as old as at F1
     assert body["age_minutes"] >= ok["age_minutes"]
     assert body["status"] in ("OK", "STALE")
@@ -151,7 +174,7 @@ def test_latest_reads_scan_dir_with_current_time(client, scan_dir):
 def test_latest_ignores_query_parameters(client):
     resp = client.get(f"{PREFIX}/latest", params={"folder": str(FIX / "ok"), "now": "2026-12-08T16:30:00+00:00"})
     assert resp.status_code == 200
-    assert resp.json() == _golden("feed_noscan.json")
+    assert _v1(resp.json()) == _golden("feed_noscan.json")
 
 
 # --- watchlist ----------------------------------------------------------------------------
@@ -160,7 +183,7 @@ def test_watchlist_uses_load_watchlist_and_feed(client):
     resp = client.get(f"{PREFIX}/watchlist")
     assert resp.status_code == 200
     # literal expected body, fixed by contract sections 4 and 6 (BE-2)
-    assert resp.json() == {
+    assert _v1(resp.json()) == {
         "contract": "t1_dynamic_watchlist_v1",
         "status": "NO_SCAN",
         "as_of": None,
@@ -178,10 +201,10 @@ def test_watchlist_with_scan_documents(client, scan_dir):
         shutil.copyfile(FIX / rel, scan_dir / Path(rel).name)
     body = client.get(f"{PREFIX}/watchlist").json()
     if body["status"] == "OK":
-        assert body == _golden("watchlist_ok.json")
+        assert _v1(body) == _golden("watchlist_ok.json")
     else:
         assert body["status"] == "STALE"
-        assert body == _golden("watchlist_stale.json")
+        assert _v1(body) == _golden("watchlist_stale.json")
 
 
 # --- errors -------------------------------------------------------------------------------

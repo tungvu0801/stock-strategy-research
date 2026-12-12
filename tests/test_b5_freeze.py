@@ -42,9 +42,14 @@ def at_t1(rel):
     return TR.at(FL.BASE_T1, rel)
 
 
+T2_MOVED = tuple(sorted(FL.EDITED_T2 - {"tests/test_b5_freeze.py"}))   # Train 2 (design 7a): its edited files, read at BASE_T2
+
+
 def now_text(rel):
     if rel in T1_MOVED:
         return at_t1(rel)
+    if rel in T2_MOVED:
+        return TR.at(FL.BASE_T2, rel)
     return (ROOT / rel).read_text(encoding="utf-8").replace("\r\n", "\n")
 
 
@@ -92,7 +97,7 @@ def test_F07B5_the_ci_manifest_gains_exactly_the_two_new_files_in_core_and_the_l
     assert FL.ledger_at(FL.BASE_T1)[CI] == FL.sha(now_text(CI))   # Train 1 (design 7a): B5's hash against its text, both at BASE_T1
     h = TI._ci_helper()
     total = sum(len(v["files"]) for v in h.load().values())
-    assert h.problems(h.load()) == [] and total == sum(len(v["files"]) for v in base_groups.values()) + 2 + len({p for p in FL.NEW_T1 if p.startswith("tests/test_")}) == len(h.discovered())
+    assert h.problems(h.load()) == [] and total == sum(len(v["files"]) for v in base_groups.values()) + 2 + len({p for p in FL.NEW_T1 | FL.NEW_T2 if p.startswith("tests/test_")}) == len(h.discovered())
 
 
 # ============================================================================================================ F08B5

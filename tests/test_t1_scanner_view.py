@@ -52,6 +52,7 @@ PINS = {
 
 LATEST = "/api/scanner-feed/latest"
 WATCHLIST = "/api/scanner-feed/watchlist"
+HISTORY = "/api/scanner-feed/history"   # Train 2 (D-T2-5 r2): the contract's Train 2 path set is latest, watchlist and history
 
 STALE_WARNING = "This scan is older than 24 hours."
 NOT_COMPLETED_WARNING = "This scan did not complete; no candidates."
@@ -84,7 +85,7 @@ window.__wl = null;
   var mode = new URLSearchParams(location.search).get('m');
   window.fetch = function (url, opts) {
     window.__fetches.push({ url: String(url), method: String((opts && opts.method) || 'GET').toUpperCase() });
-    if (String(url) !== '/api/scanner-feed/latest' && String(url) !== '/api/scanner-feed/watchlist') {
+    if (String(url) !== '/api/scanner-feed/latest' && String(url) !== '/api/scanner-feed/watchlist' && String(url) !== '/api/scanner-feed/history') {
       return Promise.reject(new Error('unexpected fetch target: ' + String(url)));
     }
     if (mode === 'pending') return new Promise(function () {});
@@ -167,7 +168,7 @@ class View:
     def assert_only_contract_fetches(self):
         """UI-1: whatever the script fetched, it fetched only the two contract paths, by GET."""
         for call in self.fetches():
-            assert call["url"] in (LATEST, WATCHLIST), f"unexpected fetch target {call['url']!r}"
+            assert call["url"] in (LATEST, WATCHLIST, HISTORY), f"unexpected fetch target {call['url']!r}"
             assert call["method"] == "GET", f"unexpected fetch method {call['method']!r}"
 
     def fetches(self):
@@ -308,7 +309,7 @@ def test_the_first_click_on_the_tab_fetches_exactly_the_two_get_paths_and_render
     sv.click('[data-tab="scanner"]')
     sv.wait_for("document.querySelector('#scanner-status') && document.querySelector('#scanner-status').textContent === 'Scan status: OK'")
     calls = sv.fetches()
-    assert sorted(c["url"] for c in calls) == [LATEST, WATCHLIST]
+    assert sorted(c["url"] for c in calls) == [HISTORY, LATEST, WATCHLIST]
     assert all(c["method"] == "GET" for c in calls)
     snap = sv.b.js(SNAP)
     assert snap["intraday"] == F1_INTRADAY and snap["swing"] == F1_SWING and snap["watchlist"] == F1_WATCHLIST
@@ -319,13 +320,13 @@ def test_refresh_loads_the_two_paths_again_and_nothing_polls(sv):
     sv.b.js(f"window.__feed = {json.dumps(golden('golden/feed_ok.json'))}; "
             f"window.__wl = {json.dumps(golden('golden/watchlist_ok.json'))}; true")
     sv.click('[data-tab="scanner"]')
-    sv.wait_for("document.querySelector('#scanner-refresh') !== null && window.__fetches.length === 2")
+    sv.wait_for("document.querySelector('#scanner-refresh') !== null && window.__fetches.length === 3")
     time.sleep(1.0)
-    assert len(sv.fetches()) == 2, "no polling and no timer: nothing is fetched without a click"
+    assert len(sv.fetches()) == 3, "no polling and no timer: nothing is fetched without a click"
     sv.click("#scanner-refresh")
-    sv.wait_for("window.__fetches.length === 4")
+    sv.wait_for("window.__fetches.length === 6")
     calls = sv.fetches()
-    assert sorted(c["url"] for c in calls) == [LATEST, LATEST, WATCHLIST, WATCHLIST]
+    assert sorted(c["url"] for c in calls) == [HISTORY, HISTORY, LATEST, LATEST, WATCHLIST, WATCHLIST]
     assert all(c["method"] == "GET" for c in calls)
 
 

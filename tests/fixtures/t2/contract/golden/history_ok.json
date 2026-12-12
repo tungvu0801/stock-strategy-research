@@ -1,0 +1,13 @@
+{
+  "contract": "t2_scanner_history_v1",
+  "scans": [
+    {"as_of": "2026-12-10T21:30:00+00:00", "status": "OK", "run_codes": [], "intraday_count": 2, "swing_count": 2,
+     "scan_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"},
+    {"as_of": "2026-12-09T21:30:00+00:00", "status": "STALE", "run_codes": [], "intraday_count": 2, "swing_count": 2,
+     "scan_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"},
+    {"as_of": "2026-12-08T21:30:00+00:00", "status": "STALE", "run_codes": [], "intraday_count": 1, "swing_count": 1,
+     "scan_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}
+  ],
+  "disclaimer": "Research candidates only: not buy or sell recommendations, not strategy signals and not orders.",
+  "observational": true
+}

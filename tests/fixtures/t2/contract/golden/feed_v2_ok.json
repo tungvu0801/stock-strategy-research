@@ -1,0 +1,53 @@
+{
+  "contract": "t1_scanner_feed_v1",
+  "status": "OK",
+  "scan": {
+    "version": "market_scan_v1",
+    "as_of": "2026-12-10T21:30:00+00:00",
+    "feed": "iex",
+    "session": "REGULAR",
+    "session_date": "2026-12-10",
+    "run_status": "COMPLETED",
+    "run_codes": [],
+    "scan_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "file": "scan_2026-12-10.json"
+  },
+  "age_minutes": 30,
+  "horizons": {
+    "INTRADAY": {
+      "candidates": [
+        {"symbol": "AAA", "sector": "Technology", "roles": ["CORE"], "rank": 1, "price": 101.25, "gap_pct": 1.5, "day_change": 2.1, "relative_volume_tod": 1.8,
+         "dollar_volume_20d": 250000000, "halt": false, "catalyst": true, "earnings_proximity": false, "state": "CANDIDATE", "reasons": []},
+        {"symbol": "DDD", "sector": null, "roles": ["WATCHLIST"], "rank": 2, "price": 18.4, "gap_pct": 3.2, "day_change": 4.5, "relative_volume_tod": 2.4,
+         "dollar_volume_20d": null, "halt": false, "catalyst": false, "earnings_proximity": true, "state": "CANDIDATE", "reasons": []}
+      ],
+      "ineligible_count": 2,
+      "ineligible": [
+        {"symbol": "<img src=x onerror=alert(1)>", "reasons": ["<script>alert(1)</script>"]},
+        {"symbol": "BBB", "reasons": ["LOW_RELATIVE_VOLUME"]}
+      ]
+    },
+    "SWING": {
+      "candidates": [
+        {"symbol": "BBB", "sector": "Health Care", "roles": ["CORE"], "rank": 1, "price": 51.75, "gap_pct": -0.4, "day_change": -0.3, "relative_volume_tod": 0.6,
+         "dollar_volume_20d": 90000000, "halt": false, "catalyst": false, "earnings_proximity": false, "state": "CANDIDATE", "reasons": []},
+        {"symbol": "AAA", "sector": "Technology", "roles": ["CORE"], "rank": 2, "price": 100.5, "gap_pct": 1.5, "day_change": 2.1, "relative_volume_tod": 1.8,
+         "dollar_volume_20d": 250000000, "halt": false, "catalyst": true, "earnings_proximity": false, "state": "CANDIDATE", "reasons": []}
+      ],
+      "ineligible_count": 2,
+      "ineligible": [
+        {"symbol": "<img src=x onerror=alert(1)>", "reasons": ["<script>alert(1)</script>"]},
+        {"symbol": "DDD", "reasons": ["EARNINGS_WITHIN_WINDOW"]}
+      ]
+    }
+  },
+  "skipped": [],
+  "disclaimer": "Research candidates only: not buy or sell recommendations, not strategy signals and not orders.",
+  "observational": true,
+  "automation": {
+    "enabled": true,
+    "last_run_at": "2026-12-10T21:30:05+00:00",
+    "next_run_at": "2026-12-11T21:30:05+00:00",
+    "last_run_status": "COMPLETED"
+  }
+}

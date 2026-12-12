@@ -1,0 +1,16 @@
+/* Data Quality Dashboard (Train 2). Styles only the content of #tab-dataquality. */
+#tab-dataquality [hidden] { display: none !important; }
+#tab-dataquality .dq-bar { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+#tab-dataquality .dq-bar h2 { margin: 0; }
+#tab-dataquality .dq-status { font-weight: 600; margin: 4px 0; }
+#tab-dataquality .dq-asof,
+#tab-dataquality .dq-refreshed,
+#tab-dataquality .dq-summary,
+#tab-dataquality .dq-scanner { margin: 4px 0; opacity: 0.85; }
+#tab-dataquality .dq-empty { margin: 4px 0; padding: 6px 10px; border-left: 4px solid #6b7280; background: rgba(107, 114, 128, 0.12); }
+#tab-dataquality .dq-observational,
+#tab-dataquality .dq-disclaimer { margin: 4px 0; font-size: 0.9em; opacity: 0.85; }
+#tab-dataquality .dq-table { border-collapse: collapse; width: 100%; margin: 4px 0 16px; }
+#tab-dataquality .dq-table caption { text-align: left; font-weight: 600; margin: 8px 0 4px; }
+#tab-dataquality .dq-table th,
+#tab-dataquality .dq-table td { padding: 4px 8px; text-align: left; border-bottom: 1px solid rgba(128, 128, 128, 0.3); white-space: nowrap; }

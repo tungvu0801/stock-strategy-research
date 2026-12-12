@@ -633,6 +633,7 @@ def at_base(rel):
 
 EC1_MOVED = tuple(sorted(FL.EDITED_EC1 - {"tests/test_ao_freeze.py"}))   # HDR-1 EC-1 (design 7a): its edited files, read at BASE_EC1
 T1_MOVED = tuple(sorted(FL.EDITED_T1 - {"tests/test_ao_freeze.py", "frontend/product_ui.js"}))   # Train 1 (design 7a): its edited files, read at BASE_T1; product_ui.js stays live so F02A scans Train 1's lines
+T2_MOVED = tuple(sorted(FL.EDITED_T2 - {"tests/test_ao_freeze.py", "frontend/product_ui.js"}))   # Train 2 (design 7a): its edited files, read at BASE_T2; product_ui.js stays live so F02A scans Train 2's lines
 
 
 def now_text(rel):
@@ -640,6 +641,8 @@ def now_text(rel):
         return at(FL.BASE_EC1, rel)
     if rel in T1_MOVED:
         return at(FL.BASE_T1, rel)
+    if rel in T2_MOVED:
+        return at(FL.BASE_T2, rel)
     return (ROOT / rel).read_text(encoding="utf-8").replace("\r\n", "\n")
 
 
