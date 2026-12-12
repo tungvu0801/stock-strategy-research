@@ -81,6 +81,8 @@ MAINS = {
     ('market_intel/quality.py', 'main', 0, 'ap = argparse.ArgumentParser(prog="python -m market_intel.quality", description="Stage 7.4 data quality and latency report (offline, read-only)",'): ('NOT_EVALUATION',),   # :1233
     ('market_scan/run.py', '<module>', 0, 'if __name__ == "__main__":'): ('NOT_EVALUATION',),   # :623
     ('market_scan/run.py', 'main', 0, 'ap = argparse.ArgumentParser(prog="python -m market_scan.run", description="Stage 7.5 shared market scanner (offline, read-only, research only)",'): ('NOT_EVALUATION',),   # :594
+    ('scan_automation/save.py', '<module>', 0, 'if __name__ == "__main__":'): ('NOT_EVALUATION',),   # :116 Train 2: one saved market scan (AUTH COORD_799)
+    ('scan_automation/save.py', 'build_parser', 0, 'parser = argparse.ArgumentParser(prog="python -m scan_automation.save",'): ('NOT_EVALUATION',),   # :94
     ('main.py', '<module>', 0, 'if __name__ == "__main__":'): ('NOT_EVALUATION',),   # :300
     ('main.py', 'main', 0, 'parser = argparse.ArgumentParser('): ('NOT_EVALUATION',),   # :264
     ('execution/recovery.py', '<module>', 0, 'if __name__ == "__main__":'): ('NOT_EVALUATION',),   # :442

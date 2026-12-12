@@ -33,7 +33,7 @@ BASE_SHA256 = {
     "style.css": "b28083d9153366658b9d59c59142bdd525a1d33c9843fbc9ce9789c2e40e771e",
 }
 
-PATHS = {"/api/scanner-feed/latest", "/api/scanner-feed/watchlist"}
+PATHS = {"/api/scanner-feed/latest", "/api/scanner-feed/watchlist", "/api/scanner-feed/history"}   # Train 2 (D-T2-5 r2): the Train 2 path set
 
 LINK_BEFORE = '<link rel="stylesheet" href="saved_scans.css" />'
 LINK_NEW = '<link rel="stylesheet" href="scanner_view.css" />'
@@ -42,6 +42,11 @@ SECTION_NEW = '  <section id="tab-scanner" class="tab-panel"></section>'
 SECTION_AFTER = '  <section id="tab-settings" class="tab-panel">'
 SCRIPT_BEFORE = '<script src="saved_scans.js"></script>'
 SCRIPT_NEW = '<script src="scanner_view.js"></script>'
+# Train 2 (D-T2-5 r2): the second declared four-line edit, checked line by line in test_t2_dq_view_static.py
+DQ_LINK_NEW = '<link rel="stylesheet" href="data_quality_view.css" />'
+DQ_BUTTON_NEW = '  <button class="tab-btn" data-tab="dataquality">Data Quality</button>'
+DQ_SECTION_NEW = '  <section id="tab-dataquality" class="tab-panel"></section>'
+DQ_SCRIPT_NEW = '<script src="data_quality_view.js"></script>'
 
 
 def sha(path):
@@ -134,9 +139,11 @@ def test_index_html_has_exactly_the_four_declared_lines_and_nothing_else_changed
     link, button, section, script = only(LINK_NEW), only(BUTTON_NEW), only(SECTION_NEW), only(SCRIPT_NEW)
     assert plain[link - 1] == LINK_BEFORE, "the stylesheet link must follow the saved_scans.css link directly"
     assert 'data-tab="watchlist"' in plain[button - 1], "the Scanner tab button must follow the Watchlist tab button"
-    assert plain[section + 1] == SECTION_AFTER, "the scanner section must stand directly before the settings section"
+    assert plain[section + 1] == DQ_SECTION_NEW and plain[section + 2] == SECTION_AFTER, \
+        "the scanner section must stand directly before the data quality section, then the settings section"
     assert plain[script - 1] == SCRIPT_BEFORE, "the script tag must follow the saved_scans.js script directly"
-    inserted = {link, button, section, script}
+    dq = {only(DQ_LINK_NEW), only(DQ_BUTTON_NEW), only(DQ_SECTION_NEW), only(DQ_SCRIPT_NEW)}
+    inserted = {link, button, section, script} | dq
     rest = "".join(x for i, x in enumerate(lines) if i not in inserted)
     assert hashlib.sha256(rest.encode("utf-8")).hexdigest() == BASE_SHA256["index.html"], \
         "index.html differs from the base in more than the four declared lines"

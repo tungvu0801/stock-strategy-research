@@ -50,7 +50,7 @@ const cardOf = (html, key) => { const i = html.indexOf(`data-pui-card="${key}"`)
 
 test("1 exactly four primary sections; no legacy tab is a peer of them; the legacy bar stays hidden by the shell", () => {
   assert.deepEqual(PUI.NAV.map((n) => n.label), ["TRADE", "POSITIONS", "ACTIVITY", "MORE"]);
-  assert.equal(LEGACY_LABELS.length, 14);
+  assert.equal(LEGACY_LABELS.length, 15);
   for (const l of LEGACY_LABELS) assert.ok(!PUI.NAV.some((n) => n.label === l.toUpperCase() || n.label === l), l);          // Dashboard, Paper Trades, Trader View … are not peer navigation
   assert.match(CSS, /body\.pui nav\.tabs \{ display: none; \}/);
   assert.equal(JS.match(/const NAV = \[(.*?)\];/s)[1].match(/label: "/g).length, 4);

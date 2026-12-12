@@ -100,6 +100,7 @@ def at_b5(rel):
 
 
 T1_MOVED = tuple(sorted(FL.EDITED_T1 - {"tests/test_ec1_freeze.py"}))   # Train 1 (design 7a): its edited files, read at BASE_T1
+T2_MOVED = tuple(sorted(FL.EDITED_T2 - {"tests/test_ec1_freeze.py"}))   # Train 2 (design 7a): its edited files, read at BASE_T2
 
 
 def now_text(rel):
@@ -107,6 +108,8 @@ def now_text(rel):
         return at_b5(rel)
     if rel in T1_MOVED:
         return at(FL.BASE_T1, rel)
+    if rel in T2_MOVED:
+        return at(FL.BASE_T2, rel)
     return (ROOT / rel).read_text(encoding="utf-8").replace("\r\n", "\n")
 
 
@@ -250,8 +253,8 @@ def test_F05E_the_untouched_sets_and_the_frozen_directories_differ_only_in_ec1s_
     assert set(_git("diff", "--name-only", FL.BASE_EC1, "--", "execution", "autorun").split()) == PROD_EC1
     assert _git("diff", "--quiet", FL.BASE_EC1, FL.BASE_B5, "--", "safety", "paper", "setups", "proposals", "trader_view", "database", "market_intel", "market_scan",
                 "research_data", "strategy_validation", "swing_eval", "swing_pullback", "config.py", "api", "frontend", "data") == ""
-    assert set(_git("diff", "--name-only", FL.BASE_EC1, "--", *TI.FROZEN_LIVE_I1, *(f":(exclude){p}" for p in sorted(FL.NEW_T1 | FL.EDITED_T1))).split()) == {"execution/engine.py", "execution/__init__.py"}
-    assert not [p for p in _git("ls-files", "--others", "--exclude-standard", "--", "execution", "autorun", *TI.FROZEN_LIVE_I1).split() if not p.startswith(SCRATCH) and p not in FL.NEW_T1]
+    assert set(_git("diff", "--name-only", FL.BASE_EC1, "--", *TI.FROZEN_LIVE_I1, *(f":(exclude){p}" for p in sorted(FL.NEW_T1 | FL.EDITED_T1 | FL.NEW_T2 | FL.EDITED_T2))).split()) == {"execution/engine.py", "execution/__init__.py"}
+    assert not [p for p in _git("ls-files", "--others", "--exclude-standard", "--", "execution", "autorun", *TI.FROZEN_LIVE_I1).split() if not p.startswith(SCRATCH) and p not in FL.NEW_T1 | FL.NEW_T2]
 
 
 # ============================================================================================================ F06E (item 6)
@@ -282,7 +285,7 @@ def test_F07E_the_ci_manifest_gains_exactly_the_two_new_files_and_the_live_count
     assert FL.ledger_at(FL.BASE_B5)[".github/ci/pytest_groups.json"] == FL.sha(now_text(".github/ci/pytest_groups.json"))   # B5 (design 7a): EC-1's hash against its text, both at BASE_B5
     h = TI._ci_helper()
     total = sum(len(v["files"]) for v in h.load().values())
-    assert h.problems(h.load()) == [] and total == sum(len(v["files"]) for v in base_groups.values()) + 2 + len({p for p in FL.NEW_B5 | FL.NEW_T1 if p.startswith("tests/test_")}) == len(h.discovered())
+    assert h.problems(h.load()) == [] and total == sum(len(v["files"]) for v in base_groups.values()) + 2 + len({p for p in FL.NEW_B5 | FL.NEW_T1 | FL.NEW_T2 if p.startswith("tests/test_")}) == len(h.discovered())
 
 
 # ============================================================================================================ F08E (item 8)

@@ -1,0 +1,13 @@
+{
+  "contract": "t2_data_quality_v1",
+  "status": "OK",
+  "as_of": "2026-12-10T21:00:00+00:00",
+  "datasets": [
+    {"name": "Daily bars, core 3", "source": "ALPACA SINGLE_VENUE:IEX", "result": "PASS", "coverage_pct": 100.0, "first_date": "2026-11-24", "last_date": "2026-12-09",
+     "expected_days": 30, "missing_days": 0, "stale_days": null, "checks": []}
+  ],
+  "summary": {"pass": 1, "warn": 0, "fail": 0},
+  "scanner_feed": {"status": "NO_SCAN", "age_minutes": null},
+  "disclaimer": "Data facts only: coverage and check counts of research data builds; no prices, no performance and no advice.",
+  "observational": true
+}

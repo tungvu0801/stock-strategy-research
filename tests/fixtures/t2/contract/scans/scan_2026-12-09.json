@@ -1,0 +1,30 @@
+{
+  "scan": "market_scan_v1",
+  "as_of": "2026-12-09T21:30:00+00:00",
+  "feed": "iex",
+  "session": {"session": "REGULAR", "session_date": "2026-12-09"},
+  "run": {"status": "COMPLETED", "codes": []},
+  "sequence": {"INTRADAY": ["AAA", "CCC", "BBB"], "SWING": ["CCC", "BBB", "AAA"]},
+  "results": [
+    {"symbol": "AAA", "sector": "Technology", "roles": ["CORE"],
+     "features": {"gap_pct": {"value": 1.1, "usable": true}, "price_intraday": {"value": 99.75, "usable": true}, "price_swing": {"value": 99.25, "usable": true},
+                  "day_change": {"value": 1.3, "usable": true}, "relative_volume_tod": {"value": 1.6, "usable": true}, "dollar_volume_20d": {"value": 245000000, "usable": true}},
+     "flags": {"halt": {"value": false}, "catalyst": {"value": false}, "earnings_proximity": {"value": false}},
+     "horizons": {"INTRADAY": {"state": "CANDIDATE", "rank": 1, "eligible": true, "reasons": []},
+                  "SWING": {"state": "FILTERED", "rank": null, "eligible": false, "reasons": ["BELOW_TREND"]}}},
+    {"symbol": "BBB", "sector": "Health Care", "roles": ["CORE"],
+     "features": {"gap_pct": {"value": 0.1, "usable": true}, "price_intraday": {"value": 52.0, "usable": true}, "price_swing": {"value": 51.9, "usable": true},
+                  "day_change": {"value": 0.2, "usable": true}, "relative_volume_tod": {"value": 0.6, "usable": true}, "dollar_volume_20d": {"value": 89000000, "usable": true}},
+     "flags": {"halt": {"value": false}, "catalyst": {"value": false}, "earnings_proximity": {"value": false}},
+     "horizons": {"INTRADAY": {"state": "FILTERED", "rank": null, "eligible": false, "reasons": ["LOW_RELATIVE_VOLUME"]},
+                  "SWING": {"state": "CANDIDATE", "rank": 2, "eligible": true, "reasons": []}}},
+    {"symbol": "CCC", "sector": "Energy", "roles": ["CORE"],
+     "features": {"gap_pct": {"value": 2.4, "usable": true}, "price_intraday": {"value": 73.1, "usable": true}, "price_swing": {"value": 72.4, "usable": true},
+                  "day_change": {"value": 2.9, "usable": true}, "relative_volume_tod": {"value": 2.1, "usable": true}, "dollar_volume_20d": {"value": 132000000, "usable": true}},
+     "flags": {"halt": {"value": false}, "catalyst": {"value": true}, "earnings_proximity": {"value": false}},
+     "horizons": {"INTRADAY": {"state": "CANDIDATE", "rank": 2, "eligible": true, "reasons": []},
+                  "SWING": {"state": "CANDIDATE", "rank": 1, "eligible": true, "reasons": []}}}
+  ],
+  "disclaimer": "Research candidates only: not buy or sell recommendations, not strategy signals and not orders.",
+  "scan_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+}

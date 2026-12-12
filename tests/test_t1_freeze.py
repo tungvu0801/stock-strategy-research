@@ -42,13 +42,18 @@ def at_base(rel):
     return TR.at(FL.BASE_T1, rel)
 
 
+T2_MOVED = tuple(sorted(FL.EDITED_T2 - {"tests/test_t1_freeze.py"}))   # Train 2 (design 7a): its edited files, read at BASE_T2
+
+
 def now_text(rel):
+    if rel in T2_MOVED:
+        return TR.at(FL.BASE_T2, rel)
     return (ROOT / rel).read_text(encoding="utf-8").replace("\r\n", "\n")
 
 
 def changed_files():
-    c = set(_git("diff", "--name-only", FL.BASE_T1).split()) | set(_git("ls-files", "--others", "--exclude-standard").split())
-    return {p for p in c if not p.startswith(SCRATCH) and (ROOT / p).exists()}
+    # Train 2 (design 7a): Train 1's side is the fixed diff from BASE_T1 to BASE_T2; the working tree's change set belongs to tests/test_t2_freeze.py
+    return set(_git("diff", "--name-only", FL.BASE_T1, FL.BASE_T2).split())
 
 
 def line_ops(rel):
@@ -107,10 +112,10 @@ def test_F07T1_the_ci_manifest_gains_exactly_the_seven_train_1_files_in_core_and
     assert base_groups["core"]["files"][i] == "test_trader_view_55.py"
     assert groups["core"] == {**base_groups["core"], "files": base_groups["core"]["files"][:i] + T1_TESTS + base_groups["core"]["files"][i:]}
     assert T1_TESTS == sorted(T1_TESTS) == sorted(p.split("/")[-1] for p in FL.NEW_T1 if p.startswith("tests/test_"))
-    assert FL.LEDGER[CI] == FL.sha(now_text(CI))
+    assert FL.ledger_at(FL.BASE_T2)[CI] == FL.sha(now_text(CI))   # Train 2 (design 7a): Train 1's hash against its text, both at BASE_T2
     h = TI._ci_helper()
     total = sum(len(v["files"]) for v in h.load().values())
-    assert h.problems(h.load()) == [] and total == sum(len(v["files"]) for v in base_groups.values()) + 7 == len(h.discovered())
+    assert h.problems(h.load()) == [] and total == sum(len(v["files"]) for v in base_groups.values()) + 7 + len({p for p in FL.NEW_T2 if p.startswith("tests/test_")}) == len(h.discovered())
 
 
 # ============================================================================================================ F08T1

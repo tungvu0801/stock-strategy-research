@@ -1,0 +1,22 @@
+{
+  "format": "t2_contract_cases_v1",
+  "note": "Derived inputs: each case is built in the test from a contract fixture under tmp_path, by the one operation named; nothing here is a real file or real data. Paths index into the parsed JSON document.",
+  "now": "2026-12-10T22:00:00+00:00",
+  "now_automation_stale": "2026-12-13T21:30:06+00:00",
+  "manual_watchlist": ["MMM", "AAA"],
+  "scan_cases": [
+    {"id": "dup_results", "base": "scans/scan_2026-12-10.json", "op": "append_copy", "path": ["results"], "from": ["results", 0], "expect_skipped_code": "DUPLICATE_SYMBOL"},
+    {"id": "dup_sequence", "base": "scans/scan_2026-12-10.json", "op": "append_value", "path": ["sequence", "INTRADAY"], "value": "AAA", "expect_skipped_code": "DUPLICATE_SYMBOL"},
+    {"id": "rank_str", "base": "scans/scan_2026-12-10.json", "op": "set", "path": ["results", 0, "horizons", "INTRADAY", "rank"], "value": "1", "expect_skipped_code": "NOT_A_SCAN"},
+    {"id": "rank_bool", "base": "scans/scan_2026-12-10.json", "op": "set", "path": ["results", 0, "horizons", "INTRADAY", "rank"], "value": true, "expect_skipped_code": "NOT_A_SCAN"},
+    {"id": "rank_float", "base": "scans/scan_2026-12-10.json", "op": "set", "path": ["results", 0, "horizons", "INTRADAY", "rank"], "value": 1.0, "expect_skipped_code": "NOT_A_SCAN"},
+    {"id": "bom", "base": "scans/scan_2026-12-10.json", "op": "prefix_bytes_hex", "value": "efbbbf", "expect_skipped_code": null, "expect_golden": "golden/feed_v2_ok.json"},
+    {"id": "utf16le", "base": "scans/scan_2026-12-10.json", "op": "reencode", "value": "utf-16-le", "expect_skipped_code": "INVALID_JSON"}
+  ],
+  "report_cases": [
+    {"id": "wrong_format", "base": "reports/hdr_quality_ok.json", "op": "set", "path": ["format"], "value": "hdr_quality_report_v0", "expect": "skipped"},
+    {"id": "not_json", "base": "reports/hdr_quality_ok.json", "op": "replace_bytes_hex", "value": "7b", "expect": "skipped"},
+    {"id": "negative_missing", "base": "reports/hdr_quality_ok.json", "op": "set", "path": ["coverage", "observed_bars"], "value": 31, "expect": "skipped"},
+    {"id": "forbidden_key", "base": "reports/hdr_quality_ok.json", "op": "set", "path": ["coverage", "per_instrument", 0, "close"], "value": 1.0, "expect": "no forbidden key in the response"}
+  ]
+}

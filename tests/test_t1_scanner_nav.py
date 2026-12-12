@@ -42,6 +42,7 @@ PINS = {
 }
 LATEST = "/api/scanner-feed/latest"
 WATCHLIST = "/api/scanner-feed/watchlist"
+HISTORY = "/api/scanner-feed/history"   # Train 2: the panel also reads the V2 history (T2_API_CONTRACT.md 2.4; T2_AMEND4_NOTE 3(c), AUTH COORD_799)
 SCANNER_ENTRY = ("tab:scanner", "Market Scanner")
 
 # the MORE of the base (frontend/product_ui.js, const MORE at the base commit), as rendered: group -> [(data-pui-more, label)]
@@ -200,8 +201,8 @@ def test_every_base_more_entry_is_still_present_unchanged_in_its_group_and_order
     got = []
     for g in snap["groups"]:
         entries = [tuple(e) for e in g["entries"]]
-        if g["title"] == "Research" and entries and entries[-1] == SCANNER_ENTRY:
-            entries = entries[:-1]           # the one allowed difference (COORD_729/1)
+        if g["title"] == "Research" and entries[-2:] == [SCANNER_ENTRY, ("tab:dataquality", "Data Quality")]:
+            entries = entries[:-2]           # the one allowed difference (COORD_729/1), with Train 2 the two trailing entries (AUTH COORD_794)
         got.append((g["title"], entries))
     assert got == BASE_GROUPS
     assert snap["subs"] == ["Diagnostics"]
@@ -211,7 +212,7 @@ def test_the_scanner_entry_is_the_last_item_of_the_research_group(shell):
     shell.open()
     shell.open_more()
     research = [g for g in shell.more()["groups"] if g["title"] == "Research"][0]
-    assert [tuple(e) for e in research["entries"]] == BASE_GROUPS[0][1] + [SCANNER_ENTRY]
+    assert [tuple(e) for e in research["entries"]] == BASE_GROUPS[0][1] + [SCANNER_ENTRY, ("tab:dataquality", "Data Quality")]
 
 
 def test_more_research_market_scanner_opens_the_scanner_panel_and_loads_only_the_contract_paths(shell):
@@ -222,7 +223,7 @@ def test_more_research_market_scanner_opens_the_scanner_panel_and_loads_only_the
     shell.click('#pui-more details.pui-more-group[data-pui-group="Research"] > summary')
     shell.click('#pui-more [data-pui-more="tab:scanner"]')
     shell.wait_for("document.querySelector('#tab-scanner') && document.querySelector('#tab-scanner').classList.contains('active')")
-    shell.wait_for("(window.__fetches || []).filter((f) => f.url.indexOf('scanner-feed') >= 0).length >= 2")
+    shell.wait_for("(window.__fetches || []).filter((f) => f.url.indexOf('scanner-feed') >= 0).length >= 3")
     shell.wait_for("((document.querySelector('#scanner-status') || {}).textContent || '') === 'Scan status: OK'")
     snap = shell.b.js(PANEL_SNAP)
     assert snap["active"] == ["tab-scanner"], "#tab-scanner must be the one active panel"
@@ -231,6 +232,6 @@ def test_more_research_market_scanner_opens_the_scanner_panel_and_loads_only_the
     assert snap["pui"] is True
     scanner_calls = [f for f in snap["fetches"] if "scanner" in f["url"]]
     assert scanner_calls, "scanner_view.js issued no request"
-    assert all(f["url"] in (LATEST, WATCHLIST) and f["method"] == "GET" for f in scanner_calls), scanner_calls
-    assert {f["url"] for f in scanner_calls} == {LATEST, WATCHLIST}
-    assert scanner_calls[0]["url"] in (LATEST, WATCHLIST) and scanner_calls[0]["method"] == "GET"
+    assert all(f["url"] in (LATEST, WATCHLIST, HISTORY) and f["method"] == "GET" for f in scanner_calls), scanner_calls
+    assert {f["url"] for f in scanner_calls} == {LATEST, WATCHLIST, HISTORY}
+    assert scanner_calls[0]["url"] in (LATEST, WATCHLIST, HISTORY) and scanner_calls[0]["method"] == "GET"

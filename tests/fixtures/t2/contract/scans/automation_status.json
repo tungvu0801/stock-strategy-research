@@ -1,0 +1,7 @@
+{
+  "format": "t2_scan_automation_status_v1",
+  "last_run_at": "2026-12-10T21:30:05+00:00",
+  "last_run_status": "COMPLETED",
+  "interval_minutes": 1440,
+  "schedule": "WEEKDAYS_AFTER_CLOSE"
+}

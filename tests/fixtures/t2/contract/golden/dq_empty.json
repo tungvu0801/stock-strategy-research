@@ -1,0 +1,10 @@
+{
+  "contract": "t2_data_quality_v1",
+  "status": "NO_REPORT",
+  "as_of": null,
+  "datasets": [],
+  "summary": {"pass": 0, "warn": 0, "fail": 0},
+  "scanner_feed": {"status": "NO_SCAN", "age_minutes": null},
+  "disclaimer": "Data facts only: coverage and check counts of research data builds; no prices, no performance and no advice.",
+  "observational": true
+}

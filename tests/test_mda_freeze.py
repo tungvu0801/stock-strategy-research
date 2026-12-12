@@ -99,6 +99,8 @@ def now_text(rel):
         return at_ec1(rel)
     if rel in FL.EDITED_T1 - {"tests/test_mda_freeze.py"}:   # Train 1 (design 7a): its edited files, read at BASE_T1
         return at(FL.BASE_T1, rel)
+    if rel in FL.EDITED_T2 - {"tests/test_mda_freeze.py"}:   # Train 2 (design 7a): its edited files, read at BASE_T2
+        return at(FL.BASE_T2, rel)
     return (ROOT / rel).read_text(encoding="utf-8").replace("\r\n", "\n")
 
 
@@ -128,11 +130,12 @@ def test_F01A_the_change_set_is_exactly_the_declared_files_and_no_trading_data_l
         assert rel not in changed and now_text(rel) == at_base(rel), rel
     assert subprocess.run(["git", "diff", "--quiet", FL.BASE_MDA, "--", "safety", "paper", "setups", "proposals", "trader_view", "database",
                            "market_intel", "market_scan", "research_data", "strategy_validation", "swing_eval", "swing_pullback", "config.py", "api",
-                           "data", *(f":(exclude){p}" for p in sorted(FL.NEW_T1 | FL.EDITED_T1))], cwd=ROOT).returncode == 0
+                           "data", *(f":(exclude){p}" for p in sorted(FL.NEW_T1 | FL.EDITED_T1 | FL.NEW_T2 | FL.EDITED_T2))], cwd=ROOT).returncode == 0
     assert subprocess.run(["git", "diff", "--quiet", FL.BASE_MDA, FL.BASE_AO, "--", "frontend"], cwd=ROOT).returncode == 0   # Task AO r2 (design 7a): frontend/ as AO found it; AO's own delta is tests/test_ao_freeze.py F01A's
     assert set(_git("diff", "--name-only", FL.BASE_AO, FL.BASE_B5, "--", "frontend").split()) <= FL.NEW_AO | FL.EDITED_AO   # ... and from then to BASE_B5 only AO's declared files
     assert set(_git("diff", "--name-only", FL.BASE_B5, FL.BASE_T1, "--", "frontend").split()) <= FL.NEW_B5 | FL.EDITED_B5   # B5 (design 7a): from BASE_B5 to BASE_T1 only B5's declared files
-    assert set(_git("diff", "--name-only", FL.BASE_T1, "--", "frontend").split()) <= FL.NEW_T1 | FL.EDITED_T1   # Train 1 (design 7a): since BASE_T1 only Train 1's declared files (live)
+    assert set(_git("diff", "--name-only", FL.BASE_T1, FL.BASE_T2, "--", "frontend").split()) <= FL.NEW_T1 | FL.EDITED_T1   # Train 1 (design 7a): from BASE_T1 to BASE_T2 only Train 1's declared files
+    assert set(_git("diff", "--name-only", FL.BASE_T2, "--", "frontend").split()) <= FL.NEW_T2 | FL.EDITED_T2   # Train 2 (design 7a): since BASE_T2 only Train 2's declared files (live)
     assert subprocess.run(["git", "diff", "--quiet", FL.BASE_MDA, FL.BASE_EXEC1, "--", "execution", "autorun"], cwd=ROOT).returncode == 0   # EXEC-P1 C1 (design 7a): as C1 found them
     assert set(_git("diff", "--name-only", FL.BASE_EXEC1, FL.BASE_EC1, "--", "execution", "autorun").split()) <= FL.NEW_EXEC1 | FL.EDITED_EXEC1         # ... and from then to BASE_EC1 only C1's declared files
     assert set(_git("diff", "--name-only", FL.BASE_EC1, "--", "execution", "autorun").split()) <= FL.NEW_EC1 | FL.EDITED_EC1                            # HDR-1 EC-1 (design 7a): since BASE_EC1 only EC-1's declared files
