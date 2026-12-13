@@ -15,6 +15,19 @@ contract order. The folder is written as .<name>.partial (every file fsynced), t
 
 read_bundle(path) refuses (BundleRefused) a .partial, a missing file, a shard whose bytes differ from its recorded sha256, a line that is not
 canonical, a row out of order and a document whose content_sha256 differs from the manifest's.
+
+HDR-4c-A (r3 R3-1.3, R3-6; r6 R6-1.2): a HISTORICAL bundle also carries boundary.json (a byte copy of the pinned boundary) and, under route A,
+total_return_scope.json ({"boundary_sha256", "scope"}, canonical); both are listed in manifest.json's files with their sha256 and are the only
+files allowed beside the layout's shards. read_bundle verifies them like the shards and returns them in Bundle.extras. boundary_problems() gives
+the consumer checks 1 (the boundary copy's sha256 equals the pin) and 2 (the latest bar session in the shards, not the manifest, is <= the
+boundary's last session) that HDR-4c-B's admission and the consumers apply.
+
+Route A needs the caller's statement events_complete_for=(<benchmark symbol>, ...): the benchmark symbols whose records are complete over the
+whole window. Without it a HISTORICAL bundle is written without TOTAL_RETURN, without total_return_scope.json and with no float
+total_return_factor. A statement that does not fit the boundary, or a stated benchmark without a written bar, is refused
+(TOTAL_RETURN_SCOPE_INVALID, no file); one with another kind is a ValueError. LIMITATION: the statement is the caller's. Its form and its scope
+are checked, not whether a response or a page is missing; before any real data the completeness of the records needs its own evidence and the
+owner's approval (contract_form's module text).
 """
 from __future__ import annotations
 
@@ -22,7 +35,7 @@ import gzip
 import hashlib
 import json
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, List
 
@@ -31,6 +44,7 @@ from history_store.archive import utc_text
 
 FORMAT = "history_store_bundle_v1"
 TOP_SHARDS = ("instruments.jsonl.gz", "events.jsonl.gz", "membership.jsonl.gz")
+EXTRA_FILES = ("boundary.json", "total_return_scope.json")
 
 
 class BundleRefused(ValueError):
@@ -43,6 +57,7 @@ class Bundle:
     manifest: dict             # with content_sha256
     document: dict             # the canonical document (manifest without content_sha256)
     content_sha256: str
+    extras: dict = field(default_factory=dict)     # HDR-4c-A: boundary.json / total_return_scope.json -> bytes, verified
 
 
 def _lines(rows: List[dict]) -> bytes:
@@ -71,8 +86,9 @@ def shards(document: dict, ids: List[str]) -> Dict[str, bytes]:
 
 
 def write_bundle(store, build_hash, root, *, provider, feed, contract, calendar, events_completeness, recorded_at, provider_series=None,
-                 kind=CF.KIND) -> dict:
-    """Write the bundle of one series of a bound build (see the module text); returns the build_outputs result and the bundle's path."""
+                 kind=CF.KIND, boundary=None, boundary_sha256=None, licence_record=None, licence_sha256=None, events_complete_for=()) -> dict:
+    """Write the bundle of one series of a bound build (see the module text); returns the build_outputs result and the bundle's path.
+    HDR-4c-A: kind HISTORICAL takes the pinned boundary and licence record (contract_form.prepare), and the statement events_complete_for."""
     at = utc_text(recorded_at)
     root = Path(root)
     name = CF.output_name(build_hash, provider, feed)
@@ -81,12 +97,14 @@ def write_bundle(store, build_hash, root, *, provider, feed, contract, calendar,
         raise FileExistsError(f"{target} (or its .partial) exists: a bundle is never overwritten")
     try:
         sel, sd = CF.prepare(store, build_hash, provider=provider, feed=feed, contract=contract, calendar=calendar,
-                             events_completeness=events_completeness, provider_series=provider_series, kind=kind)
+                             events_completeness=events_completeness, provider_series=provider_series, kind=kind, writer="BUNDLE",
+                             boundary=boundary, boundary_sha256=boundary_sha256, licence_record=licence_record, licence_sha256=licence_sha256,
+                             events_complete_for=events_complete_for)
     except CF.OutputRefused as exc:
         return {**CF.refused(store, exc, kind="BUNDLE", build_hash=build_hash, provider=provider, feed=feed, recorded_at=at), "path": None}
     doc = sd.document
     content = CF.content_sha256(doc)
-    files = shards(doc, sd.instrument_ids)
+    files = {**shards(doc, sd.instrument_ids), **sd.extras}
     head = CF.dumps({"format": FORMAT, "manifest": {**doc["manifest"], "content_sha256": content}, "scheduled_events": doc["scheduled_events"],
                      "instrument_ids": sd.instrument_ids, "files": {rel: hashlib.sha256(data).hexdigest() for rel, data in sorted(files.items())}})
     root.mkdir(parents=True, exist_ok=True)
@@ -148,8 +166,18 @@ def read_bundle(path) -> Bundle:
     except (KeyError, TypeError, ValueError) as exc:
         raise BundleRefused(f"{p}: manifest.json lacks a field") from exc
     expected = set(TOP_SHARDS) | {f"{d}/{n:05d}.jsonl.gz" for d in ("bars", "gaps") for n in range(len(ids))}
-    if set(listed) != expected:
+    extra_names = set(listed) - expected
+    if not expected <= set(listed) or not extra_names <= set(EXTRA_FILES):
         raise BundleRefused(f"{p}: the shard list is not the layout's")
+    extras: Dict[str, bytes] = {}
+    for rel in sorted(extra_names):                                                  # HDR-4c-A: the listed boundary copy and scope file
+        try:
+            data = (p / rel).read_bytes()
+        except OSError as exc:
+            raise BundleRefused(f"{p}: {rel} is missing") from exc
+        if hashlib.sha256(data).hexdigest() != listed[rel]:
+            raise BundleRefused(f"{p}: {rel} differs from its recorded sha256 (an edited byte)")
+        extras[rel] = data
     rows: Dict[str, List[dict]] = {}
     for rel in sorted(expected):
         try:
@@ -175,4 +203,16 @@ def read_bundle(path) -> Bundle:
                 "scheduled_events": head["scheduled_events"]}
     if CF.content_sha256(document) != stored:
         raise BundleRefused(f"{p}: the reassembled document's content_sha256 is not the manifest's")
-    return Bundle(str(p), {**manifest, "content_sha256": stored}, document, stored)
+    return Bundle(str(p), {**manifest, "content_sha256": stored}, document, stored, extras)
+
+
+def boundary_problems(bundle: Bundle, boundary_sha256: str, last_session: str) -> List[str]:
+    """HDR-4c-A (r4 R4-3 items 1 and 2, after read_bundle's own verification): BOUNDARY_COPY_MISMATCH when boundary.json is absent or does not
+    hash to the pin; LATEST_BAR_AFTER_BOUNDARY when a shard holds a bar after last_session, whatever the manifest's end_session says."""
+    out = []
+    copy = bundle.extras.get("boundary.json")
+    if copy is None or hashlib.sha256(copy).hexdigest() != boundary_sha256:
+        out.append("BOUNDARY_COPY_MISMATCH")
+    if any(b["session"] > last_session for b in bundle.document["bars"]):
+        out.append("LATEST_BAR_AFTER_BOUNDARY")
+    return out

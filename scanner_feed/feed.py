@@ -133,6 +133,8 @@ def _is_scan(doc) -> bool:
     sequence = doc.get("sequence")
     if not isinstance(sequence, dict) or not all(_has(sequence, h, list) for h in HORIZONS):
         return False
+    if not all(isinstance(element, str) for h in HORIZONS for element in sequence[h]):  # PROD-01: text only
+        return False
     if not _has(doc, "results", list) or not _has(doc, "disclaimer", str):
         return False
     sha = doc.get("scan_sha256")

@@ -12,6 +12,8 @@ history_store - HDR-4a, the history store core, and HDR-4b, its factors, bundle 
   actions.py        the corporate-action findings (each a finding, never a repair)
   bundle.py         the L3a bundle writer and its reader
   app_index.py      the L3b app-index writer (one read-only SQLite file per build) and its current.json pointer
+  boundary.py       HDR-4c-A: the pinned fetch boundary, checked at every layer, and the one quarantine writer
+  vendors/          HDR-4c-A: the L2 vendor interface (alpaca_basic_daily_v1: Alpaca Basic daily bars to history_store_body_v1)
 
 Nothing here fetches, opens a network connection, reads a clock or touches the app database: every path and every time is a parameter.
 """

@@ -5,7 +5,7 @@ The earlier freeze tests pin execution, Trader View, route and UI files to their
 purpose. Instead of loosening any freeze test, every such file is registered here with the SHA-256 of the exact text Stage 6.8 leaves, and
 the freeze tests read it through `view()`: a registered file whose text matches its hash is seen exactly as it was on main (BASE_68), where
 every freeze test passed. Any other change - or any later edit of a registered file without updating its hash - still fails, and
-tests/test_bot_activity_68.py::test_F01 proves that the change set since main is exactly NEW_68 + NEW_69 + NEW_691 + NEW_610A + NEW_610C + NEW_541 + NEW_611FIX + NEW_OPS + NEW_610D + NEW_542 + NEW_70 + NEW_71 + NEW_72 + NEW_73 + NEW_731 + NEW_74 + NEW_75 + NEW_78 + NEW_78B1 + NEW_W1 + NEW_W2A + NEW_W2B + NEW_W2C + NEW_EX06 + NEW_XSS01 + NEW_PANEL + NEW_J04 + NEW_GATE + NEW_REC + NEW_MDA + NEW_MDB + NEW_I1 + NEW_M4A + NEW_LF1 + NEW_AO + NEW_EC1 + NEW_B5 + NEW_T1 + NEW_T2 plus this ledger.
+tests/test_bot_activity_68.py::test_F01 proves that the change set since main is exactly NEW_68 + NEW_69 + NEW_691 + NEW_610A + NEW_610C + NEW_541 + NEW_611FIX + NEW_OPS + NEW_610D + NEW_542 + NEW_70 + NEW_71 + NEW_72 + NEW_73 + NEW_731 + NEW_74 + NEW_75 + NEW_78 + NEW_78B1 + NEW_W1 + NEW_W2A + NEW_W2B + NEW_W2C + NEW_EX06 + NEW_XSS01 + NEW_PANEL + NEW_J04 + NEW_GATE + NEW_REC + NEW_MDA + NEW_MDB + NEW_I1 + NEW_M4A + NEW_LF1 + NEW_AO + NEW_EC1 + NEW_B5 + NEW_T1 + NEW_T2 + NEW_T3 plus this ledger.
 Stage 6.9 extends the same ledger (its edits of registered files are new hashes; its new files are NEW_69) - BASE_68 stays the view base.
 
 Stage 6.9.1 (the unified external exposure gate) is the first stage that changes EXECUTION SEMANTICS on purpose: a new entry control,
@@ -3707,14 +3707,14 @@ SEMANTIC_I1 = {   # the INTENTIONAL production change, file by file
 }
 INSTRUMENTATION_I1: dict = {}
 NEW_LEDGER_I1: set = set()   # no new registration (a registration would also need test_ex06_freeze.py:171 and test_bot_activity_68.py:522 edits)
-SYNTHETIC_ALLOWLIST_SHA256_I1 = '17022adf5e0f5020bc63bdbea8d4ba953cd394478be019996d4c6d4af56b5d48'   # FL.sha of research_gate/synthetic_allowlist.py (written during the fixpoint, confirmed at step P; the owner approves it at P5a)
+SYNTHETIC_ALLOWLIST_SHA256_I1 = '07430a540c8a4ddf931a2d352bcc4f25c9abc1d6192ff9936d5a3b0eb673fdd7'   # FL.sha of research_gate/synthetic_allowlist.py (written during the fixpoint, confirmed at step P; the owner approves it at P5a)
 REVIEWED_BLOBS_I1 = {   # PB-9 scope (ii): git blob ids of the 6 research_gate/*.py in NEW_I1 and the 4 PROD_I1 files; set at step P (after the T1..T6 fixpoint, before T7)
     'research_gate/__init__.py': '1e506e0826770baf8fb4bd1f47771be165ffcd36',
-    'research_gate/admit.py': 'e13188861b7a2731bde232147438629184ff7636',
-    'research_gate/bridge.py': 'a2ee2120a94c99c199597984a9d8b3f8a471156c',
+    'research_gate/admit.py': '4a714cccaca60152eace06c9863a65e75d63d608',
+    'research_gate/bridge.py': 'e0734de8779416a7834bc14ad7511f0ee6b4324c',
     'research_gate/licence_evidence.py': '2c0f3ee362a0f7f931d7d2b5aeb99e719d654f91',
     'research_gate/snapshot.py': '437244ce974933fd2bd2904e1298a572c673b311',
-    'research_gate/synthetic_allowlist.py': '742fc4abdb5f00a5f2b9933213db4f0411e88106',
+    'research_gate/synthetic_allowlist.py': '525c73908d46d336f165749b82953c759fdf6b83',
     'md_eval/benchmarks.py': '81ba2e8a53c7e08181908bda9c80c3c3dd2f8d8b',
     'md_eval/engine.py': '68ebee755cb72f2acfefd768feb6871d61224eaf',
     'md_eval/signals.py': '28d85594eb72c128d125b9ca16fc1eaf16005d1d',
@@ -6104,9 +6104,153 @@ SEMANTIC_TESTS_T2 = {                                                           
     'tests/test_strategy_validation_62.py::test_F01_main_plus_only_the_stage_62_files_and_exact_edits': "T2-V02 (AUTH COORD_803, T2-REG-4B, T2_AMEND5_NOTE.md (d)): the folder check exempts exactly the one owner-approved path scripts/install_market_scan_task.ps1 (T2_API_CONTRACT.md 2.5), not NEW_T2, so it stays live for every other Train 2 file; every other line is unchanged",
     'tests/test_wave2_prb.py::test_F04B_the_harness_flow_gives_k3_observations_exactly_and_keeps_t_a42s_lines_in_place': "T2-B04 (AUTH COORD_803, T2-REG-4B, T2_AMEND5_NOTE.md (e)): the ledger clause hashes the current file through FL.now_text against the current FL.LEDGER, as before Train 2's design 7a view; the undo, line-count and T-A42 checks are unchanged",
 }
+BASE_T3 = 'ff2693cff2e78ad9cd5f8d7c24b4379fe172fa33'                                    # main with Train 2 merged (ff2693cf): the base of Train 3, PROD-01 + the HDR restage (AUTH COORD_814, COORD_815)
+NEW_T3 = {'history_store/boundary.py', 'history_store/increment.py', 'history_store/report.py', 'history_store/vendors/__init__.py', 'history_store/vendors/alpaca_basic_daily_v1.py',
+          'tests/test_history_store_admission.py', 'tests/test_history_store_increment.py', 'tests/test_history_store_report.py', 'tests/test_history_store_vendor_alpaca.py',
+          'tests/test_t3_freeze.py', 'tests/test_t3_scan_sequence.py', 'tests/test_t3_store_bundle_limits.py',
+          *('tests/fixtures/hdr4c_a/par1/' + p for p in (
+              'PAR1_FIXTURES.sha256', 'Q-GOLD.hdr_quality_report_v1.json', 'arch_d1_d10/archive.json', 'arch_d6_d12/archive.json', 'arch_dup/archive.json', 'arch_gaps/archive.json',
+              'arch_jump/archive.json', 'arch_split_unaccounted/archive.json', 'boundary.json', 'calendar_full.json', 'calendar_partial.json'))}
+                                                                                           # Train 3: HDR's new modules, tests and the 11 par1 fixtures (T3_HDR_MANIFEST.txt), the PROD-01 and T3 freeze tests (all CI core)
+EDITED_T3 = {'.github/ci/pytest_groups.json', 'scanner_feed/feed.py', 'tests/freeze_ledger.py',
+             'history_store/__init__.py', 'history_store/builds.py', 'history_store/bundle.py', 'history_store/contract_form.py', 'history_store/ingest.py', 'history_store/store.py',
+             'research_gate/admit.py', 'research_gate/bridge.py', 'research_gate/synthetic_allowlist.py',
+             'tests/i1_builders.py', 'tests/test_history_store_bundle.py', 'tests/test_history_store_core.py', 'tests/test_i1_synthetic_boundary.py',
+             'tests/test_ao_freeze.py', 'tests/test_b5_freeze.py', 'tests/test_bot_activity_68.py', 'tests/test_chart_empty_state_611fix.py', 'tests/test_decision_flow_610c.py',
+             'tests/test_ec1_freeze.py', 'tests/test_engine_health_610d.py', 'tests/test_evidence_gate_541.py', 'tests/test_evidence_refresh_542.py', 'tests/test_forward_paper_610a.py',
+             'tests/test_history_store_freeze.py', 'tests/test_history_store_hdr4b_freeze.py', 'tests/test_i1_freeze.py',
+             'tests/test_market_intel_70.py', 'tests/test_market_intel_collector_73.py', 'tests/test_market_intel_quality_74.py', 'tests/test_market_intel_schema_v2_731.py',
+             'tests/test_market_intel_sources_72.py', 'tests/test_market_intel_store_71.py', 'tests/test_market_scan_75.py', 'tests/test_robinhood_portfolio_69.py',
+             'tests/test_runtime_reliability_ops.py', 'tests/test_sip_eval_78b1.py', 'tests/test_strategy_validation_62.py', 'tests/test_swing_pullback_78.py', 'tests/test_t1_freeze.py',
+             'tests/test_t2_freeze.py', 'tests/test_unified_exposure_gate_691.py', 'tests/test_wave1_safety_remediation.py', 'tests/test_wave2_pra.py', 'tests/test_wave2_pra_accounting.py',
+             'tests/test_wave2_prb.py'}   # PROD-01, HDR's restaged edits (T3_HDR_MANIFEST.txt), the CI entries, this ledger, the older freeze tests' bookkeeping (T3_REG_INVENTORY.md sections 3-4); a conditional file joins only after a run shows it
+SEMANTIC_T3 = {}                                                                           # Train 3: empty; PROD-01 and HDR's restaged edits are declared EDITED files pinned by tests/test_t3_freeze.py
+INSTRUMENTATION_T3 = {}                                                                    # Train 3: no executor instrumentation
+NEW_LEDGER_T3 = set()                                                                      # Train 3 registers no new file; the registered files it edits are re-hashed in LEDGER
+UNDO_T3 = {                                                                                # Train 3's in-place edits of older test files: (BASE_T3, T3); written by T3-REG-1A (AUTH COORD_815)
+    **{rel: [('FL.NEW_T1 | FL.EDITED_T1 | FL.NEW_T2 | FL.EDITED_T2', 'FL.NEW_T1 | FL.EDITED_T1 | FL.NEW_T2 | FL.EDITED_T2 | FL.NEW_T3 | FL.EDITED_T3')] for rel in (
+        'tests/test_chart_empty_state_611fix.py', 'tests/test_decision_flow_610c.py', 'tests/test_engine_health_610d.py', 'tests/test_evidence_gate_541.py',
+        'tests/test_evidence_refresh_542.py', 'tests/test_forward_paper_610a.py', 'tests/test_market_intel_70.py', 'tests/test_market_intel_collector_73.py',
+        'tests/test_market_intel_quality_74.py', 'tests/test_market_intel_schema_v2_731.py', 'tests/test_market_intel_sources_72.py',
+        'tests/test_market_intel_store_71.py', 'tests/test_market_scan_75.py', 'tests/test_robinhood_portfolio_69.py', 'tests/test_runtime_reliability_ops.py',
+        'tests/test_sip_eval_78b1.py', 'tests/test_swing_pullback_78.py', 'tests/test_unified_exposure_gate_691.py', 'tests/test_wave1_safety_remediation.py')},
+    'tests/test_bot_activity_68.py': [
+        ('FL.NEW_T1 | FL.NEW_T2, {"unexpected_new"', 'FL.NEW_T1 | FL.NEW_T2 | FL.NEW_T3, {"unexpected_new"'),
+        ('FL.NEW_T1 | FL.NEW_T2) - new)}', 'FL.NEW_T1 | FL.NEW_T2 | FL.NEW_T3) - new)}'),
+    ],
+    'tests/test_wave2_pra_accounting.py': [                                               # TA42: undo_t3 innermost, inside undo_t2
+        ('FL.undo_t2("tests/test_forward_paper_610a.py", (ROOT / "tests" / "test_forward_paper_610a.py").read_text(encoding="utf-8"))',
+         'FL.undo_t2("tests/test_forward_paper_610a.py", FL.undo_t3("tests/test_forward_paper_610a.py", (ROOT / "tests" / "test_forward_paper_610a.py").read_text(encoding="utf-8")))'),
+    ],
+    'tests/test_strategy_validation_62.py': [                                             # NEW_62 gains NEW_T3, its import and the union
+        (', NEW_T1, NEW_T2, unchanged as ledger_unchanged', ', NEW_T1, NEW_T2, NEW_T3, unchanged as ledger_unchanged'),
+        ('| NEW_B5 | NEW_T1 | NEW_T2   # Stage 6.8', '| NEW_B5 | NEW_T1 | NEW_T2 | NEW_T3   # Stage 6.8'),
+    ],
+    'tests/test_wave2_pra.py': [                                                          # F01's union gains Train 3's sets after Train 2's
+        ('FL.NEW_T1 | FL.NEW_T2, FL.EDITED_W2A', 'FL.NEW_T1 | FL.NEW_T2 | FL.NEW_T3, FL.EDITED_W2A'),
+        ('- FL.NEW_T1 - FL.NEW_T2)   # Wave 2 PR B', '- FL.NEW_T1 - FL.NEW_T2) | (FL.EDITED_T3 - FL.NEW_W2A - FL.NEW_W2B - FL.NEW_W2C - FL.NEW_EX06 - FL.NEW_XSS01 - FL.NEW_PANEL - FL.NEW_J04 - FL.NEW_GATE - FL.NEW_REC - FL.NEW_MDA - FL.NEW_MDB - FL.NEW_I1 - FL.NEW_EXEC1 - FL.NEW_B1 - FL.NEW_HDR4A - FL.NEW_HDR4B - FL.NEW_M4A - FL.NEW_LF1 - FL.NEW_AO - FL.NEW_EC1 - FL.NEW_B5 - FL.NEW_T1 - FL.NEW_T2 - FL.NEW_T3)   # Wave 2 PR B'),
+    ],
+    'tests/test_wave2_prb.py': [                                                          # F01B's union gains Train 3's sets after Train 2's
+        ('FL.NEW_T1 | FL.NEW_T2, FL.EDITED_W2B', 'FL.NEW_T1 | FL.NEW_T2 | FL.NEW_T3, FL.EDITED_W2B'),
+        ('- FL.NEW_T1 - FL.NEW_T2)   # Wave 2 PR C', '- FL.NEW_T1 - FL.NEW_T2) | (FL.EDITED_T3 - FL.NEW_W2B - FL.NEW_W2C - FL.NEW_EX06 - FL.NEW_XSS01 - FL.NEW_PANEL - FL.NEW_J04 - FL.NEW_GATE - FL.NEW_REC - FL.NEW_MDA - FL.NEW_MDB - FL.NEW_I1 - FL.NEW_EXEC1 - FL.NEW_B1 - FL.NEW_HDR4A - FL.NEW_HDR4B - FL.NEW_M4A - FL.NEW_LF1 - FL.NEW_AO - FL.NEW_EC1 - FL.NEW_B5 - FL.NEW_T1 - FL.NEW_T2 - FL.NEW_T3)   # Wave 2 PR C'),
+    ],
+    'tests/test_b5_freeze.py': [                                                          # design 7a: Train 3's files read at BASE_T3 after Train 2's; the live CI count
+        ('read at BASE_T2\n\n\ndef now_text(rel):\n    if rel in T1_MOVED:\n        return at_t1(rel)\n    if rel in T2_MOVED:\n        return TR.at(FL.BASE_T2, rel)\n    return',
+         'read at BASE_T2\nT3_MOVED = tuple(sorted(FL.EDITED_T3 - {"tests/test_b5_freeze.py"}))   # Train 3 (design 7a): its edited files, read at BASE_T3\n\n\ndef now_text(rel):\n    if rel in T1_MOVED:\n        return at_t1(rel)\n    if rel in T2_MOVED:\n        return TR.at(FL.BASE_T2, rel)\n    if rel in T3_MOVED:\n        return TR.at(FL.BASE_T3, rel)\n    return'),
+        ('FL.NEW_T1 | FL.NEW_T2 if p.startswith("tests/test_")}) == len(h.discovered())', 'FL.NEW_T1 | FL.NEW_T2 | FL.NEW_T3 if p.startswith("tests/test_")}) == len(h.discovered())'),
+    ],
+    'tests/test_t1_freeze.py': [                                                          # design 7a: Train 3's files read at BASE_T3 after Train 2's; the live CI count
+        ('read at BASE_T2\n\n\ndef now_text(rel):\n    if rel in T2_MOVED:\n        return TR.at(FL.BASE_T2, rel)\n    return',
+         'read at BASE_T2\nT3_MOVED = tuple(sorted(FL.EDITED_T3 - {"tests/test_t1_freeze.py"}))   # Train 3 (design 7a): its edited files, read at BASE_T3\n\n\ndef now_text(rel):\n    if rel in T2_MOVED:\n        return TR.at(FL.BASE_T2, rel)\n    if rel in T3_MOVED:\n        return TR.at(FL.BASE_T3, rel)\n    return'),
+        (' + 7 + len({p for p in FL.NEW_T2 if p.startswith("tests/test_")}) == len(h.discovered())', ' + 7 + len({p for p in FL.NEW_T2 | FL.NEW_T3 if p.startswith("tests/test_")}) == len(h.discovered())'),
+    ],
+    'tests/test_ec1_freeze.py': [                                                         # design 7a: Train 3's files read at BASE_T3 after Train 2's; the live CI count
+        ('read at BASE_T2\n\n\ndef now_text(rel):\n    if rel in B5_MOVED:\n        return at_b5(rel)\n    if rel in T1_MOVED:\n        return at(FL.BASE_T1, rel)\n    if rel in T2_MOVED:\n        return at(FL.BASE_T2, rel)\n    return',
+         'read at BASE_T2\nT3_MOVED = tuple(sorted(FL.EDITED_T3 - {"tests/test_ec1_freeze.py"}))   # Train 3 (design 7a): its edited files, read at BASE_T3\n\n\ndef now_text(rel):\n    if rel in B5_MOVED:\n        return at_b5(rel)\n    if rel in T1_MOVED:\n        return at(FL.BASE_T1, rel)\n    if rel in T2_MOVED:\n        return at(FL.BASE_T2, rel)\n    if rel in T3_MOVED:\n        return at(FL.BASE_T3, rel)\n    return'),
+        ('FL.NEW_B5 | FL.NEW_T1 | FL.NEW_T2 if p.startswith', 'FL.NEW_B5 | FL.NEW_T1 | FL.NEW_T2 | FL.NEW_T3 if p.startswith'),
+    ],
+    'tests/test_ao_freeze.py': [                                                          # design 7a: Train 3's files read at BASE_T3 after Train 2's
+        ('so F02A scans Train 2\'s lines\n\n\ndef now_text(rel):\n    if rel in EC1_MOVED:\n        return at(FL.BASE_EC1, rel)\n    if rel in T1_MOVED:\n        return at(FL.BASE_T1, rel)\n    if rel in T2_MOVED:\n        return at(FL.BASE_T2, rel)\n    return',
+         'so F02A scans Train 2\'s lines\nT3_MOVED = tuple(sorted(FL.EDITED_T3 - {"tests/test_ao_freeze.py"}))   # Train 3 (design 7a): its edited files, read at BASE_T3\n\n\ndef now_text(rel):\n    if rel in EC1_MOVED:\n        return at(FL.BASE_EC1, rel)\n    if rel in T1_MOVED:\n        return at(FL.BASE_T1, rel)\n    if rel in T2_MOVED:\n        return at(FL.BASE_T2, rel)\n    if rel in T3_MOVED:\n        return at(FL.BASE_T3, rel)\n    return'),
+    ],
+    'tests/test_t2_freeze.py': [                                                          # design 7a: Train 3's files read at BASE_T3; Train 2's change set fixed at BASE_T3; F07T2 (AUTH COORD_814, T3-REG-1)
+        ('\n\n\ndef now_text(rel):\n    return (ROOT',
+         '\n\n\nT3_MOVED = tuple(sorted(FL.EDITED_T3 - {"tests/test_t2_freeze.py"}))   # Train 3 (design 7a): its edited files, read at BASE_T3\n\n\ndef now_text(rel):\n    if rel in T3_MOVED:\n        return TR.at(FL.BASE_T3, rel)\n    return (ROOT'),
+        ('    c = set(_git("diff", "--name-only", FL.BASE_T2).split()) | set(_git("ls-files", "--others", "--exclude-standard").split())\n    return {p for p in c if not p.startswith(SCRATCH) and (ROOT / p).exists()}\n',
+         '    # Train 3 (design 7a): Train 2\'s side is the fixed diff from BASE_T2 to BASE_T3; the working tree\'s change set belongs to tests/test_t3_freeze.py\n    return set(_git("diff", "--name-only", FL.BASE_T2, FL.BASE_T3).split())\n'),
+        ('    assert FL.LEDGER[CI] == FL.sha(now_text(CI))\n',
+         '    assert FL.ledger_at(FL.BASE_T3)[CI] == FL.sha(now_text(CI))   # Train 3 (design 7a): Train 2\'s hash against its text, both at BASE_T3\n'),
+        (' + 12 == len(h.discovered())', ' + 12 + len({p for p in FL.NEW_T3 if p.startswith("tests/test_")}) == len(h.discovered())'),
+    ],
+    'tests/test_i1_freeze.py': [                                                          # F01I's live CI count gains Train 3's seven (AUTH COORD_814, T3-REG-1)
+        (", + Train 2's twelve\n", ", + Train 2's twelve, + Train 3's seven\n"),
+        ('| FL.NEW_B5 | FL.NEW_T1 | FL.NEW_T2 if p.startswith', '| FL.NEW_B5 | FL.NEW_T1 | FL.NEW_T2 | FL.NEW_T3 if p.startswith'),
+    ],
+    'tests/test_history_store_freeze.py': [                                               # X01H: research_gate/bridge.py, the reader's one exemption (AUTH COORD_814, T3-REG-1)
+        ('    assert users == []                                                                           # nothing outside the package and the tests names it',
+         '    assert users == ["research_gate/bridge.py"]                                                  # Train 3 (HDR-4c-A r3 R3-3, option (d); HDR4CA_RESTAGE_ASSESSMENT row 27): the reader\'s one exemption'),
+    ],
+    'tests/test_history_store_hdr4b_freeze.py': [                                         # design 7a; F01 sets Train 3's five modules aside; X01's exemption (AUTH COORD_814, T3-REG-1)
+        ('read at BASE_AO (tests/test_ao_freeze.py F06A)\n',
+         'read at BASE_AO (tests/test_ao_freeze.py F06A)\nT3_MOVED = tuple(sorted(FL.EDITED_T3 - {"tests/test_history_store_hdr4b_freeze.py"}))   # Train 3 (design 7a): its edited files, read at BASE_T3\n'),
+        ('        return TR.at(FL.BASE_AO, rel)\n    return (ROOT',
+         '        return TR.at(FL.BASE_AO, rel)\n    if rel in T3_MOVED:\n        return TR.at(FL.BASE_T3, rel)\n    return (ROOT'),
+        ('    assert package == TH.PACKAGE_HDR4A | NEW_MODULES_HDR4B and len(package) == len(TC.MODULES) == 12, sorted(package)\n',
+         '    t3 = {p for p in FL.NEW_T3 if p.startswith("history_store/")}   # Train 3 (HDR4CA_RESTAGE_ASSESSMENT row 28): its five new history_store modules (NEW_T3), set aside\n    assert package - t3 == TH.PACKAGE_HDR4A | NEW_MODULES_HDR4B and len(package) == len(TC.MODULES) == 17, sorted(package)\n'),
+        ('    assert users == []                                                                         # nothing outside the package and the tests names it',
+         '    assert users == ["research_gate/bridge.py"]                                                # Train 3 (HDR-4c-A r3 R3-3, option (d); HDR4CA_RESTAGE_ASSESSMENT row 28): the reader\'s one exemption'),
+    ],
+}
+_T3_UNION = "Train 3 bookkeeping only (AUTH COORD_815, T3-REG-1A): the change-set union of the later stages gains NEW_T3 and EDITED_T3 after Train 2's term (Train 3: PROD-01 in scanner_feed/feed.py, HDR's restaged history_store and research_gate files with their tests and fixtures, the CI entries); no assertion is weakened"
+_T3_7A = "Train 3 design 7a (AUTH COORD_815, T3-REG-1A): the files Train 3 edits are read at BASE_T3 by this older freeze test, after Train 2's redirect, as for every later stage; tests/test_t3_freeze.py pins Train 3's own delta"
+_T3_COUNT = "Train 3 (AUTH COORD_815, T3-REG-1A): the live CI count adds Train 3's seven new test files (NEW_T3) after the earlier trains' terms; the core list check and the equality are unchanged"
+SEMANTIC_TESTS_T3 = {                                                                      # Train 3: every changed older test definition -> its reason; written by T3-REG-1A (AUTH COORD_815)
+    **{key: _T3_UNION for key in (
+        'tests/test_chart_empty_state_611fix.py::test_F01_the_fix_changes_exactly_the_declared_files_and_no_backend_file',
+        'tests/test_evidence_refresh_542.py::test_F01_the_change_set_is_exactly_the_declared_files_and_no_trading_file_changed',
+        'tests/test_market_intel_70.py::test_F01_the_change_set_is_exactly_the_declared_files_and_only_tests_and_the_ci_manifest_are_edited',
+        'tests/test_market_intel_store_71.py::test_F01_the_change_set_is_exactly_the_declared_files_and_no_trading_file_changed',
+        'tests/test_market_intel_sources_72.py::test_F01_the_change_set_is_exactly_the_declared_files_and_no_existing_module_changed',
+        'tests/test_market_intel_collector_73.py::test_F01_the_change_set_is_exactly_the_declared_files_and_no_existing_module_changed',
+        'tests/test_market_intel_schema_v2_731.py::test_F01_the_change_set_is_exactly_the_declared_files_and_no_existing_module_changed',
+        'tests/test_market_intel_quality_74.py::test_F01_the_change_set_is_exactly_the_declared_files_and_no_existing_module_changed',
+        'tests/test_market_scan_75.py::test_F01_the_change_set_is_exactly_the_declared_files_and_no_existing_module_changed',
+        'tests/test_robinhood_portfolio_69.py::test_F01_stage_69_changes_exactly_its_files_and_no_execution_strategy_or_risk_file',
+        'tests/test_runtime_reliability_ops.py::test_F01_the_change_set_is_exactly_the_declared_ops_files_and_touches_no_trading_code',
+        'tests/test_sip_eval_78b1.py::test_F01_the_change_set_is_exactly_the_declared_files_and_no_existing_module_changed',
+        'tests/test_swing_pullback_78.py::test_F01_the_change_set_is_exactly_the_declared_files_and_no_existing_module_changed',
+        'tests/test_decision_flow_610c.py::test_F01_stage_610c_changes_exactly_its_declared_files_and_no_execution_strategy_risk_or_policy_file',
+        'tests/test_engine_health_610d.py::test_F01_the_change_set_is_exactly_the_declared_files_and_touches_no_execution_strategy_or_safety_file',
+        'tests/test_evidence_gate_541.py::test_F01_the_fix_changes_one_function_and_nothing_in_the_setup_engine_ppe_evidence_or_execution',
+        'tests/test_forward_paper_610a.py::test_F01_stage_610a_changes_exactly_its_declared_files_and_no_strategy_risk_broker_or_market_data_file',
+        'tests/test_unified_exposure_gate_691.py::test_F01_stage_691_changes_exactly_its_declared_files_and_no_risk_strategy_broker_or_database_file',
+        'tests/test_wave1_safety_remediation.py::test_F01_the_change_set_is_exactly_the_declared_files_and_no_strategy_market_data_broker_or_research_file_changed',
+        'tests/test_bot_activity_68.py::test_F01_every_change_since_main_is_a_new_file_or_an_exact_ledger_entry',
+        'tests/test_wave2_pra.py::test_F01_the_change_set_is_exactly_the_declared_files_and_no_strategy_risk_broker_or_market_data_file_changed',
+        'tests/test_wave2_prb.py::test_F01B_the_change_set_is_exactly_the_declared_files_and_no_strategy_risk_broker_or_market_data_file_changed')},
+    **{key: _T3_COUNT for key in (
+        'tests/test_ec1_freeze.py::test_F07E_the_ci_manifest_gains_exactly_the_two_new_files_and_the_live_count_holds',
+        'tests/test_b5_freeze.py::test_F07B5_the_ci_manifest_gains_exactly_the_two_new_files_in_core_and_the_live_count_holds',
+        'tests/test_t1_freeze.py::test_F07T1_the_ci_manifest_gains_exactly_the_seven_train_1_files_in_core_and_the_live_count_holds')},
+    **{key: _T3_7A for key in (
+        'tests/test_ec1_freeze.py::=T3_MOVED', 'tests/test_ec1_freeze.py::now_text',
+        'tests/test_b5_freeze.py::=T3_MOVED', 'tests/test_b5_freeze.py::now_text',
+        'tests/test_ao_freeze.py::=T3_MOVED', 'tests/test_ao_freeze.py::now_text',
+        'tests/test_t1_freeze.py::=T3_MOVED', 'tests/test_t1_freeze.py::now_text',
+        'tests/test_t2_freeze.py::=T3_MOVED', 'tests/test_t2_freeze.py::now_text',
+        'tests/test_history_store_hdr4b_freeze.py::=T3_MOVED', 'tests/test_history_store_hdr4b_freeze.py::now_text')},
+    'tests/test_t2_freeze.py::changed_files': "T3-T01 (AUTH COORD_814, T3-REG-1, design 7a): Train 2's change set is the fixed diff from BASE_T2 to BASE_T3, as every older stage's after the next base; the working tree's change set is pinned by tests/test_t3_freeze.py F01T3",
+    'tests/test_t2_freeze.py::test_F07T2_the_ci_manifest_gains_exactly_the_twelve_train_2_files_in_core_and_the_live_count_holds': "T3-T02 (AUTH COORD_814, T3-REG-1, design 7a): Train 2's manifest hash is checked against its text, both at BASE_T3, and the live CI count adds Train 3's seven new test files; the core list check and the equality are unchanged",
+    'tests/test_i1_freeze.py::test_F01I_the_change_set_is_exactly_the_declared_files_and_nothing_is_hidden': "T3-I01 (AUTH COORD_814, T3-REG-1): the live CI count adds Train 3's seven new test files (NEW_T3) after Train 2's term; every other assertion is unchanged",
+    'tests/test_history_store_freeze.py::test_X01H_the_import_isolation_of_section_4_holds_both_ways': "T3-H01 (AUTH COORD_814, T3-REG-1; HDR-4c-A r3 R3-3, option (d); HDR4CA_RESTAGE_ASSESSMENT row 27): outside history_store/ and tests/, exactly research_gate/bridge.py names history_store, the reader's one exemption; tests/test_t3_freeze.py X01T3 pins that bridge.py imports it only inside functions",
+    'tests/test_history_store_hdr4b_freeze.py::test_F01_the_change_set_is_exactly_the_declared_files_and_validate_py_is_byte_identical': "T3-H02 (AUTH COORD_814, T3-REG-1; HDR4CA_RESTAGE_ASSESSMENT row 28): the live package minus Train 3's five new history_store modules (NEW_T3) is still exactly HDR-4a's and HDR-4b's, and the module count is 17 as TC.MODULES; tests/test_t3_freeze.py F01T3 pins the five",
+    'tests/test_history_store_hdr4b_freeze.py::test_X01_isolation_text_clock_census_and_structural_guards': "T3-H03 (AUTH COORD_814, T3-REG-1; HDR-4c-A r3 R3-3, option (d); HDR4CA_RESTAGE_ASSESSMENT row 28): outside history_store/ and tests/, exactly research_gate/bridge.py names history_store, the reader's one exemption; every per-file guard is unchanged",
+    'tests/test_wave2_pra_accounting.py::test_TA42_downstream_compatibility_capture_keeps_raw_values_and_the_known_consumers_are_unchanged': "T3-U01 (AUTH COORD_815, T3-REG-1A): the undo chain of tests/test_forward_paper_610a.py also undoes Train 3's own in-place edit first (undo_t3, innermost, inside undo_t2), so TA42 still compares main's 610a test functions byte for byte",
+    'tests/test_strategy_validation_62.py::=NEW_62': "T3-V01 (AUTH COORD_815, T3-REG-1A): NEW_62 gains NEW_T3 (its import and the union), so 6.1 Z02, 6.1.1, 6.1.2 and the WAL fix see Train 3's new files as declared; every assertion is unchanged",
+}
 
 LEDGER = {
-    ".github/ci/pytest_groups.json": "1fe0f398281321ebb47b97f5d59491ff9d8df06be14aeb18327d2127fab5d7ae",
+    ".github/ci/pytest_groups.json": "b7f29aa76f780ac64af97d3aeddb3bcfd9672039be6966e51b878426d8d84148",
     ".gitignore": "d98fa877f978452439453e434c70117f472256f0da4b4f12cbe79042458ce909",
     "DESIGN_591_EXECUTION_SAFETY.md": "b17c5ce1348305cb6a72fff29c4960aa0b864ec94523d655a1592acc3ac8fcf6",
     "README.md": "9e5c442c1871f41010dfdb379e3eb90c9a34be1470316fc7d9a2f3d95101a562",
@@ -6192,7 +6336,7 @@ LEDGER = {
     "tests/test_research_flow_47.py": "5cf98db72e303989d88e77963638844ee6ccbdd24026d34549e4551d6509e39d",
     "tests/test_rotation_handoff_47.py": "cf4647f735b103e95634c514a13e7c8c7840e5a14b598fe4688a2b5124c7fe20",
     "tests/test_setups_58.py": "6a5dc561a301f7550ca2f75d88d013f5e5aad056ef05e112769f1233a5569c2e",
-    "tests/test_strategy_validation_62.py": "a56a8119bdcd7419a1993a5ca4590f7b56ed3f688c5a77bbb75ede08c1368d0b",
+    "tests/test_strategy_validation_62.py": "e73119182a759dafba633551483de39fdedffabfd53c0d2f45d7ca581dce5a2f",
     "tests/test_trader_view_55.py": "8f1a1f85ea60a188d677478b85e97df523c1a013c40d650a2724ca22bd5fd19a",
     "tests/test_trader_view_561.py": "57a7d0f8c97c73e1299af0c4f812d409de0015fec43be3d2b9d1ad3a190c87a0",
     "tests/test_windows_runner_60.py": "04d3935349aabb343def9c3fc415088d0db058c939a97fb9ee4ed9060ce56b99",
@@ -6630,6 +6774,25 @@ def undo_t2(rel: str, text: str) -> str:
     """`text` (a current test file) with Train 2's exact in-place edits undone (last first): as at BASE_T2. Any other file passes through."""
     text = _norm(text)
     for old, new in reversed(UNDO_T2.get(rel, [])):
+        assert text.count(new) == 1, (rel, new[:80])
+        text = text.replace(new, old)
+    return text
+
+
+def pre_t3(rel: str, text: str) -> str:
+    """`text` (a current file) as main left it at BASE_T3 when Train 3 changed it on purpose (SEMANTIC_T3, empty): an older freeze test reads
+    that text, where it passed. tests/test_t3_freeze.py holds the delta. Any other file passes through."""
+    if rel not in SEMANTIC_T3:
+        return text
+    out = subprocess.run(["git", "show", f"{BASE_T3}:{rel}"], cwd=ROOT, capture_output=True)
+    assert out.returncode == 0, f"{rel} is not in {BASE_T3} (fetch-depth 0 is required)"
+    return _norm(out.stdout.decode("utf-8"))
+
+
+def undo_t3(rel: str, text: str) -> str:
+    """`text` (a current test file) with Train 3's exact in-place edits undone (last first): as at BASE_T3. Any other file passes through."""
+    text = _norm(text)
+    for old, new in reversed(UNDO_T3.get(rel, [])):
         assert text.count(new) == 1, (rel, new[:80])
         text = text.replace(new, old)
     return text

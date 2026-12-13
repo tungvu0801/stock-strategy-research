@@ -92,6 +92,7 @@ CAPS_LITERAL = {
     "MDA_SYNTHETIC_PROVIDER": {"max_bars": 5000, "max_instruments": 25, "id_prefixes": ("SYNTH:",)},
     "MDA_SIP_FIXTURE_BUNDLE": {"max_bars": 5000, "max_instruments": 25, "id_prefixes": ("ALPACA:",), "invented_symbols": ("QZXA", "QZXB", "QZXC"),
                                "network": False, "fixed_retrieved_at": "2025-03-31T22:00:00Z"},
+    "HDR_STORE_BUNDLE": {"max_bars": 64, "max_instruments": 3, "id_prefixes": ("SYN:",), "invented_symbols": ("QZXC", "QZXD")},   # HDR-4c-A (r2 4.3)
 }
 
 
@@ -150,7 +151,7 @@ def test_S09_regenerate(record_property):
 def test_S10_every_in_memory_builder_runs_under_the_read_guard_and_a_reading_builder_is_refused(tmp_path):
     RGA._warm_calendar()
     for b, _ in I1.PINNED_BUILDERS:
-        if b is I1.pb_sip_invented_bundle:
+        if b in (I1.pb_sip_invented_bundle, I1.pb_store_bundle_g2):                 # HDR-4c-A: G-2 writes, as the sip bundle does
             continue
         with RGA.read_guard() as g:
             fx = b()
@@ -164,6 +165,13 @@ def test_S10_every_in_memory_builder_runs_under_the_read_guard_and_a_reading_bui
     with pytest.raises(RG.AdmissionRefused) as e:
         RGA._guarded(None, lambda: outside.read_text(encoding="utf-8"))
     assert _code(e) == "FILE_READ_NOT_ALLOWED"
+
+
+def test_S21_the_store_bundle_G2_is_admitted_pinned():
+    """HDR-4c-A (r3 R3-9): the pinned store-bundle fixture G-2 is admitted as HDR_STORE_BUNDLE through the gate's own source entry point."""
+    ds = I1.admit_any(I1.pb_store_bundle_g2())
+    assert (ds.admission.admitted_as, ds.admission.kind_of_object) == ("SYNTHETIC_PINNED", "HDR_STORE_BUNDLE")
+    assert ds.admission.allowlist_entry_id == SAL.REVIEWED_FIELDS[I1.qualified(I1.pb_store_bundle_g2)]["allowlist_entry_id"]
 
 
 def test_S11_a_revoked_entry_refuses_its_fixture(monkeypatch):

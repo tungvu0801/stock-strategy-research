@@ -517,7 +517,7 @@ def test_RC01_each_refusal_code_appears_on_its_fixture_for_both_writers(tmp_path
         "SYMBOL_HISTORY_NOT_SUPPORTED": ([("y1", T_A, body([TC.bar(AAA, "2026-01-05", 20.0), TC.bar(AAA, "2026-01-06", 20.0, symbol="AAB")]))], {}),
         "SYMBOL_NOT_CONTRACT_FORM": ([("y2", T_A, body(rows(AAA, [20.0, 20.5], DAYS[:2], symbol="aaa")))], {}),
         "PROVIDER_SERIES_INVALID": ([("v1", T_A, body(good))], {"provider_series": {"split": {AAA: {"2026-01-05": -1.0}}}}),
-        "HISTORICAL_NOT_IN_HDR4B": ([("k1", T_A, body(good))], {"kind": "HISTORICAL"}),
+        "INSTRUMENT_NO_VALID_BAR": ([("n1", T_A, body(good + [dict(TC.bar(BBB, "2026-01-05", 5.0), high=1.0, low=2.0)]))], {}),   # HDR-4c-A (L-1)
     }
     for code, (fetches, kw) in fixtures.items():
         st = store_of(tmp_path, code, archive(tmp_path / f"{code}-archive", fetches))
@@ -525,8 +525,14 @@ def test_RC01_each_refusal_code_appears_on_its_fixture_for_both_writers(tmp_path
         for writer in WRITERS:
             root = tmp_path / f"{code}-{writer.__name__}"
             out = write(writer, st, h, root, **kw)
-            assert (out["status"], out["reason"], out["path"]) == ("REFUSED", code, None), (code, writer.__name__, out)
-            assert tree(root) == {} and last_output(st)["reason"] == code, code
+            assert (out["status"], out["reason"].split(": ")[0], out["path"]) == ("REFUSED", code, None), (code, writer.__name__, out)   # HDR-4c-A: the code before ": "
+            assert tree(root) == {} and last_output(st)["reason"].split(": ")[0] == code, code
+    st = store_of(tmp_path, "historical", archive(tmp_path / "historical-archive", [("k1", T_A, body(good))]))   # HDR-4c-A: HISTORICAL by writer
+    h = build(st).build_hash
+    for writer, code in ((BU.write_bundle, "BOUNDARY_REQUIRED"), (AI.write_app_index, "APP_INDEX_HISTORICAL_REFUSED")):
+        root = tmp_path / f"historical-{writer.__name__}"
+        out = write(writer, st, h, root, kind="HISTORICAL")
+        assert (out["status"], out["reason"], out["path"]) == ("REFUSED", code, None) and tree(root) == {}, (writer.__name__, out)
     st = store_of(tmp_path, "collision", archive(tmp_path / "col-1", [("fx", datetime(2026, 1, 9, 21, 30, tzinfo=UTC), body(rows(AAA, [20.0], DAYS[:1])))],
                                                  anchors=(("DS-C1", "a"),)),
                   archive(tmp_path / "col-2", [("fx", datetime(2026, 1, 9, 23, 30, tzinfo=UTC), body(rows(AAA, [20.5], DAYS[1:2])))],
@@ -535,7 +541,8 @@ def test_RC01_each_refusal_code_appears_on_its_fixture_for_both_writers(tmp_path
     for writer in WRITERS:
         out = write(writer, st, h, tmp_path / f"collision-{writer.__name__}")
         assert (out["status"], out["reason"]) == ("REFUSED", "SOURCE_PATH_COLLISION"), out
-    seen = {r["reason"] for r in st.rows("build_outputs")} | {r["reason"] for code in fixtures for r in S.Store(tmp_path / f"{code}.sqlite").rows("build_outputs")}
+    seen = {r["reason"].split(": ")[0] for name in ("collision", "historical", *fixtures)                       # HDR-4c-A: the code before ": "
+            for r in S.Store(tmp_path / f"{name}.sqlite").rows("build_outputs")}
     assert seen >= set(CF.REFUSALS) - {"BUILD_NOT_REPRODUCIBLE"}
 
 

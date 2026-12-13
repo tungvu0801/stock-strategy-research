@@ -1,0 +1,11 @@
+{
+  "boundary_id": "PAR1",
+  "provider": "ALPACA",
+  "endpoint": "/synthetic/daily",
+  "query_template": "symbols={SYMBOLS}",
+  "universe_symbols": ["AAA", "BBB", "CCC"],
+  "benchmark_symbols": ["SPY"],
+  "first_session": "2026-01-05",
+  "last_session": "2026-01-30",
+  "storage_root": "SYNTHETIC-NOT-A-PATH"
+}

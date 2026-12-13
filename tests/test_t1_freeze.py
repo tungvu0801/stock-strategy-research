@@ -43,11 +43,14 @@ def at_base(rel):
 
 
 T2_MOVED = tuple(sorted(FL.EDITED_T2 - {"tests/test_t1_freeze.py"}))   # Train 2 (design 7a): its edited files, read at BASE_T2
+T3_MOVED = tuple(sorted(FL.EDITED_T3 - {"tests/test_t1_freeze.py"}))   # Train 3 (design 7a): its edited files, read at BASE_T3
 
 
 def now_text(rel):
     if rel in T2_MOVED:
         return TR.at(FL.BASE_T2, rel)
+    if rel in T3_MOVED:
+        return TR.at(FL.BASE_T3, rel)
     return (ROOT / rel).read_text(encoding="utf-8").replace("\r\n", "\n")
 
 
@@ -115,7 +118,7 @@ def test_F07T1_the_ci_manifest_gains_exactly_the_seven_train_1_files_in_core_and
     assert FL.ledger_at(FL.BASE_T2)[CI] == FL.sha(now_text(CI))   # Train 2 (design 7a): Train 1's hash against its text, both at BASE_T2
     h = TI._ci_helper()
     total = sum(len(v["files"]) for v in h.load().values())
-    assert h.problems(h.load()) == [] and total == sum(len(v["files"]) for v in base_groups.values()) + 7 + len({p for p in FL.NEW_T2 if p.startswith("tests/test_")}) == len(h.discovered())
+    assert h.problems(h.load()) == [] and total == sum(len(v["files"]) for v in base_groups.values()) + 7 + len({p for p in FL.NEW_T2 | FL.NEW_T3 if p.startswith("tests/test_")}) == len(h.discovered())
 
 
 # ============================================================================================================ F08T1

@@ -11,6 +11,7 @@ CAPS = {
     "MDA_SYNTHETIC_PROVIDER": {"max_bars": 5000, "max_instruments": 25, "id_prefixes": ("SYNTH:",)},
     "MDA_SIP_FIXTURE_BUNDLE": {"max_bars": 5000, "max_instruments": 25, "id_prefixes": ("ALPACA:",), "invented_symbols": INVENTED_SYMBOLS,
                                "network": False, "fixed_retrieved_at": "2025-03-31T22:00:00Z"},
+    "HDR_STORE_BUNDLE": {"max_bars": 64, "max_instruments": 3, "id_prefixes": ("SYN:",), "invented_symbols": ("QZXC", "QZXD")},   # HDR-4c-A (r2 4.3; G-2)
 }
 ENTRIES = (
     {'allowlist_entry_id': 'SAL-0001', 'fingerprint': '1c0757346bc0b5a33109bc7e3c18358d106879168ef8ebbf95dd74b1de5299d9', 'kind_of_object': 'MDB_CONTRACT_DOUBLE',
@@ -196,6 +197,9 @@ ENTRIES = (
     {'allowlist_entry_id': 'SAL-0061', 'fingerprint': 'ccd4ac1ffe882851dc417d5ba7ea9a8411e8b764c6b15a5ec19164436dcbd792', 'kind_of_object': 'MDA_SIP_FIXTURE_BUNDLE',
      'origin': {'builder': 'tests/i1_builders.py::pb_sip_invented_bundle', 'test_ids': ('tests/test_i1_snapshot_toctou.py::test_T03', 'tests/test_i1_snapshot_toctou.py::test_T12')},
      'instrument_count': 3, 'bar_count': 180, 'session_span': ('2025-01-02', '2025-03-31'), 'side_channel_sha256': 'affe2b24447e529451ce74a2e033c01c4853d8eb4039c32d5448258ad8f76ac1', 'expected_fail_step': None},
+    {'allowlist_entry_id': 'SAL-0062', 'fingerprint': 'b0bc90cc1f962ff19ff599fc10397042d02f8af4f5f554039ea9234c632ac993', 'kind_of_object': 'HDR_STORE_BUNDLE',
+     'origin': {'builder': 'tests/i1_builders.py::pb_store_bundle_g2', 'test_ids': ('tests/test_i1_synthetic_boundary.py::test_S21_the_store_bundle_G2_is_admitted_pinned',)},
+     'instrument_count': 2, 'bar_count': 14, 'session_span': ('2026-01-05', '2026-01-14'), 'side_channel_sha256': 'e62975be3d325745ab70c58ded2ec95e5f7017e901880704c7456546932e1019', 'expected_fail_step': None},
 )
 REVIEWED_FIELDS = {                                                                     # reviewed-only fields, keyed by the qualified builder (P3 / P4 check the values)
     'tests/i1_builders.py::pb_v1_double': {'allowlist_entry_id': 'SAL-0001', 'test_ids': ('tests/test_md_eval_lookahead.py::test_A01', 'tests/test_md_eval_lookahead.py::test_D01', 'tests/test_md_eval_benchmarks_stats.py::test_B05', 'tests/test_md_eval_registry_verdict.py::test_LC06')},
@@ -259,4 +263,6 @@ REVIEWED_FIELDS = {                                                             
     'tests/i1_builders.py::pb_mda_not_permitted': {'allowlist_entry_id': 'SAL-0059', 'test_ids': ('tests/test_i1_admission.py::test_L04',)},
     'tests/i1_builders.py::pb_mda_bridge_guards': {'allowlist_entry_id': 'SAL-0060', 'test_ids': ('tests/test_i1_bridge_conformance.py::test_B02',)},
     'tests/i1_builders.py::pb_sip_invented_bundle': {'allowlist_entry_id': 'SAL-0061', 'test_ids': ('tests/test_i1_snapshot_toctou.py::test_T03', 'tests/test_i1_snapshot_toctou.py::test_T12')},
+    'tests/i1_builders.py::pb_store_bundle_g2': {'allowlist_entry_id': 'SAL-0062', 'test_ids': ('tests/test_i1_synthetic_boundary.py::test_S21_the_store_bundle_G2_is_admitted_pinned',),
+                                                 'side_channel_nonempty': True, 'side_channel_reason': "the bundle_files note: the store bundle's own files with their sha256 (HDR-4c r3 R3-4, r4 R4-5)"},
 }

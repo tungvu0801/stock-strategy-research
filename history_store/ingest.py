@@ -29,8 +29,23 @@ import json
 import math
 from typing import Dict, List, Optional, Tuple
 
+import dataclasses
+
+from history_store import boundary as BD
+from history_store import vendors as VN
 from history_store.archive import ArchiveSnapshot, Fetch, utc_text
+from history_store.calendar_port import guard
 from history_store.store import Store, canonical, sha256_of
+
+# HDR-4c-A (r2 section 5.2, r3 R3-1.2, r4 R4-2 / R4-4 / R4-7, r5 R5-4): ingest(..., boundary=<path>, boundary_sha256=<sha>, calendar=<port>) checks
+# every body against the pinned boundary, whatever its provider: the archive root is the boundary's storage_root (BOUNDARY_STORAGE_ROOT); a
+# quarantined fetch id is refused (QUARANTINED); per fetch, the manifest provider is the boundary's (BOUNDARY_PROVIDER) and its request is the
+# boundary's template (BOUNDARY_PARAMETER), both at L1; a registered (provider, endpoint family)'s body is normalized by its vendor module
+# first, then every bar and event is checked (BOUNDARY_SYMBOL, BOUNDARY_BEFORE_START, BOUNDARY_AFTER_END, NOT_A_SESSION; every dated field,
+# record and pay dates after the window stored UNAVAILABLE). Any refusal stores nothing; a refusal of the archive's own content is
+# quarantined. A bounded store needs its boundary (BOUNDARY_REQUIRED) and that one (BOUNDARY_STORE_MISMATCH); a boundary ingest into an
+# unbounded store is BOUNDARY_STORE_MISMATCH; a registered provider's body without a boundary is BOUNDARY_REQUIRED. A bounded run records its
+# boundary sha256 (ingest_run_boundaries) before its first observation. Without a boundary, an unbounded store ingests exactly as HDR-4b.
 
 BODY_FORMAT = "history_store_body_v1"
 BAR_STATUSES = ("BAR", "HALT", "SUSPENDED", "UNKNOWN")
@@ -44,7 +59,39 @@ EVENT_KEY = ("instrument_id", "type", "effective_session", "provider_event_id")
 
 
 class IngestRefused(ValueError):
-    """A body is not the documented format: the ingest stores nothing."""
+    """A body is not the documented format, or (HDR-4c-A) a boundary check failed: the ingest stores nothing. code: INGEST_FORMAT or the
+    boundary's code."""
+    code = "INGEST_FORMAT"
+
+    def __init__(self, message: str, code: Optional[str] = None):
+        super().__init__(message)
+        if code is not None:
+            self.code = code
+
+
+def _boundary_refused(exc: BD.BoundaryRefused) -> IngestRefused:
+    return IngestRefused(str(exc), exc.code)
+
+
+def _bounded_parse(f: Fetch, b: BD.Boundary, cal) -> Tuple[List[tuple], List[tuple]]:
+    """parse_body under the boundary (see the module comment); quarantines a refusal of the archive's own content."""
+    layer = "L1"
+    try:
+        if f.provider != b.provider:
+            raise BD.BoundaryRefused(BD.BOUNDARY_PROVIDER, f"fetch {f.fetch_id}: provider {f.provider!r}")
+        family = BD.endpoint_family(b, f.endpoint)
+        layer = "INGEST"
+        if family == "bars" and VN.registered(f.provider, f.endpoint):
+            f = dataclasses.replace(f, body=VN.normalize(f, b, cal))
+        bars, events = parse_body(f)
+        for key, values, _i in bars:
+            BD.check_bar(b, cal, family, key[2], values["symbol"], key[3])
+        events = [(key, {**values, "fields": BD.check_event(b, family, key, values["fields"])}, i) for key, values, i in events]
+    except BD.BoundaryRefused as exc:
+        if exc.code in BD.QUARANTINE_CODES:
+            BD.quarantine(b.storage_root, fetch_id=f.fetch_id, archive_sha256=f.file_sha256, boundary_sha256=b.sha256, layer=layer, reason=exc.code)
+        raise _boundary_refused(exc) from exc
+    return bars, events
 
 
 def _text(rec: dict, key: str, where: str) -> str:
@@ -131,17 +178,40 @@ def _revision(rows: List[dict], sha: str, pk: str) -> Tuple[int, Optional[int], 
     return head["revision"] + 1, head[pk], head["content_sha256"] != sha
 
 
-def ingest(store: Store, snapshot: ArchiveSnapshot, *, run_at) -> Dict:
+def ingest(store: Store, snapshot: ArchiveSnapshot, *, run_at, boundary=None, boundary_sha256=None, calendar=None) -> Dict:
     """Ingest every record of `snapshot` (see the module text); returns the six counts, the fetch count, the run id and, separately,
     observations_inserted."""
     at_run = utc_text(run_at)
     fetches = sorted(snapshot.fetches, key=lambda f: (f.retrieved_at, f.fetch_id))
-    parsed = [(f, *parse_body(f)) for f in fetches]                              # every body is parsed before anything is written
+    bounded, b = store.bounded_sha256, None
+    if boundary is None:
+        if bounded is not None:
+            raise IngestRefused(f"{BD.BOUNDARY_REQUIRED}: the store is bounded", BD.BOUNDARY_REQUIRED)
+        if any(VN.registered(f.provider, f.endpoint) for f in fetches):
+            raise IngestRefused(f"{BD.BOUNDARY_REQUIRED}: a registered provider's body needs the pinned boundary", BD.BOUNDARY_REQUIRED)
+        parsed = [(f, *parse_body(f)) for f in fetches]                          # every body is parsed before anything is written
+    else:
+        try:
+            b = BD.load(boundary, boundary_sha256)
+            if bounded != b.sha256:
+                raise BD.BoundaryRefused(BD.BOUNDARY_STORE_MISMATCH, "the store is not bounded by this boundary")
+            BD.check_storage_root(b, snapshot.root)
+            held = BD.quarantined(b.storage_root) & {f.fetch_id for f in fetches}
+            if held:
+                raise BD.BoundaryRefused(BD.QUARANTINED, f"quarantined fetch ids {sorted(held)}")
+        except BD.BoundaryRefused as exc:
+            raise _boundary_refused(exc) from exc
+        if calendar is None:
+            raise ValueError("a bounded ingest takes the calendar port")
+        cal = guard(calendar)
+        parsed = [(f, *_bounded_parse(f, b, cal)) for f in fetches]
     counts = dict.fromkeys(COUNTS, 0)
     observed = 0
     run_id = sha256_of({"root": snapshot.root, "run_at": at_run, "runs_before": len(store.rows("ingest_runs")),
                         "fetches": [[f.fetch_id, f.sha256] for f in fetches]})
     with store.transaction():
+        if b is not None:
+            store.connection.execute("INSERT INTO ingest_run_boundaries (run_id, boundary_sha256) VALUES (?, ?)", (run_id, b.sha256))
         for f, bars, events in parsed:
             for key, values, index in bars:
                 store.insert_if_absent("instruments", {"provider": key[0], "instrument_id": key[2], "fetch_id": f.fetch_id,

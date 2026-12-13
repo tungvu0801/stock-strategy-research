@@ -190,4 +190,4 @@ def test_X01H_the_import_isolation_of_section_4_holds_both_ways():
             continue
         if "history_store" in p.read_text(encoding="utf-8", errors="replace"):
             users.append(rel)
-    assert users == []                                                                           # nothing outside the package and the tests names it
+    assert users == ["research_gate/bridge.py"]                                                  # Train 3 (HDR-4c-A r3 R3-3, option (d); HDR4CA_RESTAGE_ASSESSMENT row 27): the reader's one exemption

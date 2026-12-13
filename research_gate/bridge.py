@@ -8,6 +8,7 @@ unknown universe raises md_eval's ContractError, as the contract double does (O-
 (declared difference DIFF-3); the dataset's calendar is clamped to the dataset span."""
 from __future__ import annotations
 
+import dataclasses
 import json
 import weakref
 from datetime import datetime
@@ -26,7 +27,78 @@ from md_eval import contract as MC
 from md_eval.double import ContractDouble
 from research_gate.snapshot import BRIDGE_UNMAPPABLE, INTEGRITY_ONLY_BAR, NOT_ADMITTED_VIEW, AdmissionRefused, NotAdmitted
 
-MDA_PROVIDER_TYPES = (SY.SyntheticProvider, MS1.Ms1EvidenceProvider, SIP.SipDailyV1Provider)
+# ---- HDR-4c-A: the store-bundle reader (option (d), r3 R3-3; HDR-D-4 option (b), r4 R4-1, r5 R5-1, r6 R6-3 / R6-4) -------------------------
+STORE_BUNDLE_VERSION = "history_store_v2"          # the adapter_version every store bundle's manifest carries (history_store.VERSION)
+
+
+def warm_store_bundle() -> None:
+    """The reader's imports, run in _guarded's pre-guard warm-up (after the calendar's, inside offline(), before the read guard) for the
+    store-bundle admission and its verify only: no file is read and no database is opened. Every function-level import of a store-bundle
+    function of this module or of admit.py is in this list (A15 (v))."""
+    from history_store import bundle  # noqa: F401
+
+
+def _sb_value(x):
+    return HS.Missing(x["status"], x["reason"]) if isinstance(x, dict) and set(x) == {"status", "reason"} else x
+
+
+def _sb_time(x):
+    return _sb_value(x) if isinstance(x, dict) else datetime.fromisoformat(x.replace("Z", "+00:00"))
+
+
+class StoreBundleProvider(_TableProvider):
+    """One store bundle folder (history_store's writer) read by history_store's own read_bundle (all of its refusals kept) and mapped 1:1
+    onto the table provider. Typed gaps (HALT, SUSPENDED, UNKNOWN) are assigned to _gaps after construction; REMOVED_INVALID rows are also
+    passed as removed= and listed in the note removed_invalid; the bundle's files are the note bundle_files ([path, file_sha256, body_sha256],
+    bundle-relative, POSIX); route A's scope is the note total_return_scope. The manifest carries the bundle's stored content_sha256."""
+
+    def __init__(self, root):
+        from history_store import bundle as HB
+        b = HB.read_bundle(root)
+        doc, head_files = b.document, json.loads((HB.Path(root) / "manifest.json").read_bytes())["files"]
+        m, lic = doc["manifest"], doc["manifest"]["licence"]
+        fields = dict(dataset_id=m["dataset_id"], kind=m["kind"], provider=m["provider"], adapter=m["adapter"], adapter_version=m["adapter_version"],
+                      source_files=tuple(HSC.SourceFile(**s) for s in m["source_files"]), price_views_available=tuple(m["price_views_available"]),
+                      volume_feed=m["volume_feed"], price_source=m["price_source"], membership_basis=m["membership_basis"],
+                      events_completeness=m["events_completeness"], adjustment_as_of=_sb_value(m["adjustment_as_of"]), retrieved_at=_sb_time(m["retrieved_at"]),
+                      licence=HSC.Licence(**{k: (_sb_value(v) if k == "licence_ref" else v) for k, v in lic.items()}),
+                      data_exposure=_sb_value(m["data_exposure"]), contract_version=m["contract_version"], contract_sha256=m["contract_sha256"],
+                      contract_base_sha256=m["contract_base_sha256"])
+        instruments = [HSC.Instrument(instrument_id=i["instrument_id"], symbol_history=tuple(HSC.SymbolSpan(s["symbol"], s["valid_from_session"],
+                                                                                                         s["valid_to_session"]) for s in i["symbol_history"]),
+                                      symbol_history_status=i["symbol_history_status"], asset_type=_sb_value(i["asset_type"]), listing=_sb_value(i["listing"]),
+                                      sector=_sb_value(i["sector"]), issuer_id=_sb_value(i["issuer_id"])) for i in doc["instruments"]]
+        bars = [HSC.DailyBar(instrument_id=x["instrument_id"], session=x["session"], raw_open=_sb_value(x["raw_open"]), raw_high=_sb_value(x["raw_high"]),
+                             raw_low=_sb_value(x["raw_low"]), raw_close=x["raw_close"], raw_volume=x["raw_volume"], split_factor=_sb_value(x["split_factor"]),
+                             total_return_factor=_sb_value(x["total_return_factor"]), volume_feed=x["volume_feed"], price_source=x["price_source"],
+                             known_at=datetime.fromisoformat(x["known_at"].replace("Z", "+00:00")), source_ref=HSC.SourceRef(**x["source_ref"]))
+                for x in doc["bars"]]
+        events = [HSC.CorporateEvent(event_id=e["event_id"], instrument_id=e["instrument_id"], type=e["type"], effective_session=e["effective_session"],
+                                     known_at=_sb_time(e["known_at"]), record_session=_sb_value(e["record_session"]), pay_session=_sb_value(e["pay_session"]),
+                                     **{k: _sb_value(e[k]) for k in HB.CF.TYPE_FIELDS}) for e in doc["events"]]
+        membership = [HSC.MembershipChange(c["universe_id"], c["instrument_id"], c["session"], c["action"], _sb_time(c["known_at"])) for c in doc["membership"]]
+        if doc["scheduled_events"] != HS.EARNINGS_DATA_UNAVAILABLE.to_json():
+            raise ValueError("a store bundle's scheduled_events is EARNINGS_DATA_UNAVAILABLE")
+        removed = sorted((g["instrument_id"], g["session"]) for g in doc["gaps"] if g["reason"] == "REMOVED_INVALID")
+        files = []
+        for rel in sorted(head_files):
+            data = (HB.Path(root) / rel).read_bytes() if rel != "manifest.json" else None
+            body = HB.gzip.decompress(data) if rel.endswith(".gz") else data
+            files.append([rel, head_files[rel], HB.hashlib.sha256(body).hexdigest()])
+        raw_head = (HB.Path(root) / "manifest.json").read_bytes()
+        files = sorted(files + [["manifest.json", HB.hashlib.sha256(raw_head).hexdigest(), HB.hashlib.sha256(raw_head).hexdigest()]])
+        notes = [{"bundle_files": files}]
+        if removed:
+            notes.append({"removed_invalid": [list(x) for x in removed]})
+        if "total_return_scope.json" in b.extras:
+            notes.append({"total_return_scope": json.loads(b.extras["total_return_scope.json"])["scope"]})
+        super().__init__(manifest_fields=fields, instruments=instruments, bars=bars, events=events, membership=membership,
+                         scheduled_events=HS.EARNINGS_DATA_UNAVAILABLE, removed=removed, notes=notes)
+        self._gaps = tuple(HSC.Gap(g["instrument_id"], g["session"], g["reason"]) for g in doc["gaps"])
+        self._manifest = dataclasses.replace(self._manifest, content_sha256=b.content_sha256)
+
+
+MDA_PROVIDER_TYPES = (SY.SyntheticProvider, MS1.Ms1EvidenceProvider, SIP.SipDailyV1Provider, StoreBundleProvider)
 
 
 # ---- values (M-1, M-2, M-3) -----------------------------------------------------------------------------------------------------------
