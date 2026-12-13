@@ -62,7 +62,8 @@ HISTORICAL_EVIDENCED = "HISTORICAL_EVIDENCED"                     # reserved (ID
 ADMITTED_AS_REACHABLE = ("SYNTHETIC_PINNED", "SYNTHETIC_DOUBLE")
 KIND_OF_OBJECT = {"SYNTHETIC": "MDA_SYNTHETIC_PROVIDER", MS1.ADAPTER_VERSION: "MDA_MS1_EVIDENCE_ARCHIVE", SIP.ADAPTER_VERSION: "MDA_SIP_FIXTURE_BUNDLE",
                   "DOUBLE": "MDB_CONTRACT_DOUBLE"}
-SOURCE_ADAPTERS = (MS1.ADAPTER_VERSION, SIP.ADAPTER_VERSION)
+KIND_OF_OBJECT[BR.STORE_BUNDLE_VERSION] = "HDR_STORE_BUNDLE"            # HDR-4c-A (r2 4.3, r4 R4-5): the store bundle, one kind for both lookups
+SOURCE_ADAPTERS = (MS1.ADAPTER_VERSION, SIP.ADAPTER_VERSION, BR.STORE_BUNDLE_VERSION)
 _REPO_ROOT = Path(__file__).resolve().parents[1]
 _TOUCHED = (copy, gzip, hashlib, importlib.metadata, json, weakref, zlib, zoneinfo, EE, HSC)   # imported before any guard: no import happens inside it
 
@@ -271,13 +272,19 @@ def _warm_calendar() -> None:
         raise SN.AdmissionRefused(SN.CALENDAR_WARMUP_FAILED, (type(exc).__name__,)) from None
 
 
-def _guarded(root, fn):
+def _guarded(root, fn, warm=()):
     """Run fn() under offline() and the read guard, after the warm-up; the guard's violations, then the offline attempts, take precedence over
-    the code fn raised (kept as __context__)."""
+    the code fn raised (kept as __context__). HDR-4c-A (r5 R5-1, r6 R6-3): `warm` callables run after the calendar's warm-up, inside offline()
+    and before the read guard; a failure refuses CALENDAR_WARMUP_FAILED with the sub-reason ("STORE_BUNDLE_WARMUP", <its type name>)."""
     err, result, violations = None, None, []
     with offline() as attempts:
         try:
             _warm_calendar()
+            for w in warm:
+                try:
+                    w()
+                except Exception as exc:
+                    raise SN.AdmissionRefused(SN.CALENDAR_WARMUP_FAILED, ("STORE_BUNDLE_WARMUP", type(exc).__name__)) from None
             with read_guard(root) as g:
                 try:
                     result = fn()
@@ -522,8 +529,17 @@ def _kind_for(m, root) -> str:
     return KIND_OF_OBJECT["SYNTHETIC"] if root is None else KIND_OF_OBJECT.get(m.adapter_version, "MDA_UNKNOWN_SOURCE")
 
 
-def _mda_fields(m, kind, sha, record, decision, side_sha, entry, root) -> dict:
-    files = tuple((s.path, s.file_sha256, s.body_sha256) for s in m.source_files) if root is not None else ()
+def _bundle_files(side) -> tuple:
+    """HDR-4c-A (r3 R3-4, r4 R4-5): the store bundle's own files, from the side channel's bundle_files note (no file read)."""
+    notes = [n["bundle_files"] for n in (side or {}).get("adapter_notes", []) if isinstance(n, dict) and "bundle_files" in n]
+    return tuple(tuple(x) for x in notes[0]) if len(notes) == 1 else ()
+
+
+def _mda_fields(m, kind, sha, record, decision, side_sha, entry, root, side=None) -> dict:
+    if root is not None and kind == KIND_OF_OBJECT[BR.STORE_BUNDLE_VERSION]:
+        files = _bundle_files(side)                                                # the bundle's files, not the raw archive's source_files
+    else:
+        files = tuple((s.path, s.file_sha256, s.body_sha256) for s in m.source_files) if root is not None else ()
     decision_json = CN.dumps(decision)
     return dict(admission_version=ADMISSION_VERSION, dataset_id=m.dataset_id, admitted_as="SYNTHETIC_PINNED", kind_of_object=kind, content_sha256=sha,
                 fingerprint=sha, contract_version=m.contract_version, contract_sha256=m.contract_sha256, contract_base_sha256=m.contract_base_sha256,
@@ -583,7 +599,7 @@ def _admit_mda(p, kind: str, root):
         LE.check(sm, decision)
     if decision["usable_for"] != AC.EVALUATION:
         _refuse(SN.NOT_EVALUATION, (SN.NOT_EVALUATION, *decision["reasons"]), decision)
-    return _issue(_mda_fields(sm, kind, sha, record, decision, side_sha, entry, root), snap, root, "MDA")
+    return _issue(_mda_fields(sm, kind, sha, record, decision, side_sha, entry, root, side), snap, root, "MDA")
 
 
 def admit(provider) -> AdmittedDataset:
@@ -610,6 +626,8 @@ def admit_from_source(adapter_id, root) -> AdmittedDataset:
         try:
             if adapter_id == MS1.ADAPTER_VERSION:
                 p = MS1.Ms1EvidenceProvider(r / "raw")
+            elif adapter_id == BR.STORE_BUNDLE_VERSION:
+                p = BR.StoreBundleProvider(r)                                     # HDR-4c-A: BundleRefused is a ValueError
             else:
                 p = SIP.SipDailyV1Provider(r)
         except (MS1.SourceFormatError, MS1.SourceIntegrityError, OSError, ValueError, KeyError, TypeError, EOFError, zlib.error) as exc:
@@ -617,7 +635,7 @@ def admit_from_source(adapter_id, root) -> AdmittedDataset:
         if set(vars(p)) != SN.SNAPSHOT_ATTRS:
             _refuse(SN.NOT_A_REGISTERED_PROVIDER)
         return _admit_mda(p, KIND_OF_OBJECT[adapter_id], r)
-    return _guarded(r, body)
+    return _guarded(r, body, warm=(BR.warm_store_bundle,) if adapter_id == BR.STORE_BUNDLE_VERSION else ())
 
 
 def _double_ids(d) -> list:
@@ -688,7 +706,7 @@ def _recompute(ds):
         entry = _lookup(kind, sha) if m.kind == HD.SYNTHETIC else None
         if entry is not None and _guard_problem(entry, kind, _mda_counts(snap), _mda_ids(snap), side_sha):
             entry = None
-        return _mda_fields(m, kind, sha, record, decision, side_sha, entry, root), decision
+        return _mda_fields(m, kind, sha, record, decision, side_sha, entry, root, side), decision
     fp = SN.double_fingerprint(snap)
     kind = KIND_OF_OBJECT["DOUBLE"]
     entry = _lookup(kind, fp)
@@ -766,7 +784,7 @@ def verify(ds) -> None:
             _refuse(SN.SNAPSHOT_CHANGED)
         if root is not None and SN.source_changes(root, ds._admission.source_files):
             _refuse(SN.SOURCE_CHANGED_DURING_RUN)
-    _guarded(root, body)
+    _guarded(root, body, warm=(BR.warm_store_bundle,) if ds._admission.kind_of_object == KIND_OF_OBJECT[BR.STORE_BUNDLE_VERSION] else ())
     _READ_LOG.append(("VERIFY_READ", ds._admission.kind_of_object, ds._admission.dataset_id))
 
 

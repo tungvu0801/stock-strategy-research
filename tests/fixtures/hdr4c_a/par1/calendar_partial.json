@@ -1,0 +1,9 @@
+{
+  "version": "par1-fixture-calendar-partial-v1",
+  "first": "2026-01-02",
+  "last": "2026-02-27",
+  "holidays": ["2026-01-19", "2026-02-16"],
+  "uncovered": ["2026-01-13", "2026-01-14"],
+  "close_utc": "21:00:00",
+  "open_utc": "14:30:00"
+}

@@ -54,6 +54,7 @@ M4A_MOVED = tuple(sorted(FL.EDITED_M4A - {"tests/test_history_store_hdr4b_freeze
 
 
 AO_MOVED = tuple(sorted(FL.EDITED_AO - {"tests/test_history_store_hdr4b_freeze.py"}))   # Task AO r2 (design 7a): its edited files, read at BASE_AO (tests/test_ao_freeze.py F06A)
+T3_MOVED = tuple(sorted(FL.EDITED_T3 - {"tests/test_history_store_hdr4b_freeze.py"}))   # Train 3 (design 7a): its edited files, read at BASE_T3
 
 
 def now_text(rel):
@@ -61,6 +62,8 @@ def now_text(rel):
         return TR.at(FL.BASE_M4A, rel)
     if rel in AO_MOVED:
         return TR.at(FL.BASE_AO, rel)
+    if rel in T3_MOVED:
+        return TR.at(FL.BASE_T3, rel)
     return (ROOT / rel).read_text(encoding="utf-8").replace("\r\n", "\n")
 
 
@@ -93,7 +96,8 @@ def test_F01_the_change_set_is_exactly_the_declared_files_and_validate_py_is_byt
                            "tests/test_mda_freeze.py", "tests/test_mdb_freeze.py", "tests/test_historical_data_mda.py"], cwd=ROOT).returncode == 0
     package = {p.relative_to(ROOT).as_posix() for p in (ROOT / "history_store").rglob("*") if p.is_file()
                and not (p.suffix == ".pyc" and p.parent.name == "__pycache__")}
-    assert package == TH.PACKAGE_HDR4A | NEW_MODULES_HDR4B and len(package) == len(TC.MODULES) == 12, sorted(package)
+    t3 = {p for p in FL.NEW_T3 if p.startswith("history_store/")}   # Train 3 (HDR4CA_RESTAGE_ASSESSMENT row 28): its five new history_store modules (NEW_T3), set aside
+    assert package - t3 == TH.PACKAGE_HDR4A | NEW_MODULES_HDR4B and len(package) == len(TC.MODULES) == 17, sorted(package)
     assert FL.NEW_LEDGER_HDR4B == {k for k in FL.LEDGER if k in FL.EDITED_HDR4B} == TH.REGISTERED_HDR4A
 
 
@@ -224,4 +228,4 @@ def test_X01_isolation_text_clock_census_and_structural_guards():
             continue
         if "history_store" in p.read_text(encoding="utf-8", errors="replace"):
             users.append(rel)
-    assert users == []                                                                         # nothing outside the package and the tests names it
+    assert users == ["research_gate/bridge.py"]                                                # Train 3 (HDR-4c-A r3 R3-3, option (d); HDR4CA_RESTAGE_ASSESSMENT row 28): the reader's one exemption

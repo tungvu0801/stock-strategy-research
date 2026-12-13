@@ -37,6 +37,15 @@ from md_eval.double import ContractDouble
 RGA = sys.modules["research_gate.admit"]                                        # the module: the package attribute `admit` is the admit() function
 from research_gate import snapshot as RGS
 from research_gate import synthetic_allowlist as SAL
+from datetime import datetime, timezone                                          # HDR-4c-A: G-2's fixed instants (constants, never a clock)
+import historical_data as HDP
+from history_store import archive as HSA
+from history_store import builds as HSB
+from history_store import bundle as HSBU
+from history_store import contract_form as HSCF
+from history_store import ingest as HSI
+from history_store import store as HSS
+from research_gate import bridge as RGB
 
 SourceBundle = collections.namedtuple("SourceBundle", "adapter_id root")
 PREFIX = "tests/i1_builders.py::"
@@ -493,6 +502,76 @@ def pb_sip_invented_bundle():
     return SourceBundle(SIP.ADAPTER_VERSION, write_sip_bundle(sip_bundle_files()))
 
 
+# ============================================================================================================ HDR-4c-A: G-2, the store bundle
+G2_DAYS = ("2026-01-05", "2026-01-06", "2026-01-07", "2026-01-08", "2026-01-09", "2026-01-12", "2026-01-13", "2026-01-14")
+G2_SERIES = (("SYN:QZXC:2026-01-05", "QZXC", G2_DAYS, 40.0), ("SYN:QZXD:2026-01-07", "QZXD", G2_DAYS[2:], 60.0))   # staggered starts, gap-free
+G2_UTC = timezone.utc
+
+
+class _G2Port:
+    """The calendar port over the contract package's calendar (as tests/test_history_store_bundle.py's HDCalendarPort)."""
+    version = CAL.CALENDAR_VERSION
+    sha256 = hashlib.sha256((Path(__file__).resolve().parents[1] / "historical_data" / "calendar.py").read_bytes()).hexdigest()
+
+    def covered(self, day):
+        return CAL.covered(day)
+
+    def sessions(self, first, last):
+        return CAL.sessions(first, last)
+
+    def is_session(self, day):
+        return CAL.is_session(day)
+
+    def last_session_closed_by(self, t):
+        return CAL.last_session_closed_by(t)
+
+    def close_utc(self, session):
+        return CAL.close_utc(session)
+
+    def open_utc(self, session):
+        return CAL.open_utc(session)
+
+
+def store_bundle_g2_files() -> dict:
+    """{relative path: bytes} of G-2's bundle, written by history_store from one fixed synthetic body (formula prices, fixed instants) in a
+    fresh scratch folder outside any guard; the caller writes the files into the admission root."""
+    bars = [{"instrument_id": iid, "symbol": sym, "session": d, "open": base + k, "high": base + k + 0.5, "low": base + k - 0.5, "close": base + k,
+             "volume": 1000 + k} for iid, sym, days, base in G2_SERIES for k, d in enumerate(days)]
+    raw = json.dumps({"format": "history_store_body_v1", "feed": "CONSOLIDATED", "bars": bars, "events": []}, sort_keys=True).encode("utf-8")
+    work = Path(tempfile.mkdtemp(prefix="i1_g2_work_"))
+    arch = work / "archive"
+    (arch / "2026-01-15").mkdir(parents=True)
+    (arch / "2026-01-15" / "g2.json.gz").write_bytes(gzip.compress(raw, mtime=0))
+    line = {"fetch_id": "g2", "path": "2026-01-15/g2.json.gz", "sha256": hashlib.sha256(raw).hexdigest(), "bytes": len(raw), "provider": "SYN",
+            "endpoint": "/synthetic/daily", "retrieved_at": "2026-01-15T02:00:00.000000+00:00"}
+    (arch / "manifest.jsonl").write_text(json.dumps(line, sort_keys=True) + "\n", encoding="utf-8")
+    (arch / "anchors.jsonl").write_text(json.dumps({"dataset_id": "DS-G2", "content_sha256": "4" * 64, "records_sha256": "5" * 64,
+                                                    "metadata_sha256": "6" * 64, "status": "SEALED", "sealed_at": "2026-01-15T03:00:00.000000+00:00"},
+                                                   sort_keys=True) + "\n", encoding="utf-8")
+    st = HSS.Store(work / "g2.sqlite")
+    try:
+        HSI.ingest(st, HSA.read_archive(arch), run_at=datetime(2026, 1, 16, 0, 0, tzinfo=G2_UTC))
+        b = HSB.build(st, cutoff=datetime(2026, 1, 17, 0, 0, tzinfo=G2_UTC), calendar=_G2Port(), recorded_at=datetime(2026, 1, 17, 1, 0, tzinfo=G2_UTC))
+        out = HSBU.write_bundle(st, b.build_hash, work / "out", provider="SYN", feed="CONSOLIDATED",
+                                contract=HSCF.ContractIdentity(HDP.CONTRACT_VERSION, HDP.CONTRACT_SHA256, HDP.CONTRACT_BASE_SHA256), calendar=_G2Port(),
+                                events_completeness="COMPLETE", recorded_at=datetime(2026, 1, 17, 2, 0, tzinfo=G2_UTC))
+    finally:
+        st.close()
+    folder = Path(out["path"])
+    return {p.relative_to(folder).as_posix(): p.read_bytes() for p in sorted(folder.rglob("*")) if p.is_file()}
+
+
+def pb_store_bundle_g2():
+    files = store_bundle_g2_files()
+    root = Path(tempfile.mkdtemp(prefix="i1_g2_"))
+    with RGA.read_guard(root=root, allow_write=True):
+        (root / "bars").mkdir()
+        (root / "gaps").mkdir()
+        for rel, data in files.items():
+            (root / rel).write_bytes(data)
+    return SourceBundle(RGB.STORE_BUNDLE_VERSION, root)
+
+
 # ============================================================================================================ attack builders (never pinned)
 def lcg_walk(n, seed=20261118, start=100.0) -> list:
     """A generated random walk with realistic magnitudes (a linear congruential generator; no random module, no clock)."""
@@ -566,6 +645,7 @@ PINNED_BUILDERS = (
     (pb_rv_world, None), (pb_rv_world_flat, None), (pb_rv_world_spy_rising, None), (pb_rv_world_no_total_return, None),
     (pb_mda_v1_twin, None), (pb_mda_lookahead_world, None), (pb_mda_lookahead_world_perturbed_s20, None),
     (pb_mda_not_permitted, {"step": 8, "code": "NOT_EVALUATION"}), (pb_mda_bridge_guards, None), (pb_sip_invented_bundle, None),
+    (pb_store_bundle_g2, None),                                                         # HDR-4c-A: G-2 (r3 R3-9)
 )
 ATTACK_BUILDERS = (atk_s01_random_walk_double, atk_s01_random_walk_provider, atk_s02_ms1_style_relabelled, atk_s02_sip_network_bundle,
                    atk_s03_v1_manifest_on_other_prices, atk_s05_v1_leak_known_at, atk_s06_v1_truncate_220, atk_s07_over_cap, atk_s07_real_prefix)
@@ -587,7 +667,10 @@ def admit_any(fixture):
 
 def describe(fixture):
     """(kind_of_object, (instrument_count, bar_count, session_span), side_channel_sha256) as the gate counts them."""
-    if isinstance(fixture, SourceBundle):
+    if isinstance(fixture, SourceBundle) and fixture.adapter_id == RGB.STORE_BUNDLE_VERSION:   # HDR-4c-A: G-2
+        p = RGB.StoreBundleProvider(fixture.root)
+        kind = "HDR_STORE_BUNDLE"
+    elif isinstance(fixture, SourceBundle):
         p = SIP.SipDailyV1Provider(fixture.root)
         kind = "MDA_SIP_FIXTURE_BUNDLE"
     elif type(fixture) is ContractDouble:

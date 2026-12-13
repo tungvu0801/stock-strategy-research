@@ -477,8 +477,9 @@ FORBIDDEN = ("urllib", "http", "requests", "socket", "ssl", "ftplib", "smtplib",
              "robinhood", "rh_gateway", "broker", "paper", "market_intel", "execution", "autorun", "research_gate")
 ALLOWED = {"__future__", "contextlib", "dataclasses", "datetime", "gzip", "hashlib", "json", "math", "pathlib", "re", "sqlite3", "typing",
            "zlib", "history_store", "os"}
-MODULES = ["__init__.py", "actions.py", "app_index.py", "archive.py", "builds.py", "bundle.py", "calendar_port.py", "contract_form.py", "factors.py",
-           "ingest.py", "store.py", "validate.py"]   # HDR-4b: the twelve package modules (HDR4B-C1)
+MODULES = ["__init__.py", "actions.py", "app_index.py", "archive.py", "boundary.py", "builds.py", "bundle.py", "calendar_port.py", "contract_form.py",
+           "factors.py", "increment.py", "ingest.py", "report.py", "store.py", "validate.py", "vendors/__init__.py",
+           "vendors/alpaca_basic_daily_v1.py"]   # HDR-4b's twelve package modules (HDR4B-C1) + HDR-4c-A's three (r3 R3-6, R3-6.1)
 
 
 def imported(tree):
@@ -500,7 +501,8 @@ def refused(mods):
 
 
 def package_imports():
-    return {p.name: imported(ast.parse(p.read_text(encoding="utf-8"))) for p in sorted(PKG.glob("*.py"))}
+    return {p.relative_to(PKG).as_posix(): imported(ast.parse(p.read_text(encoding="utf-8")))                   # HDR-4c-A (r3 R3-6.1): recursive
+            for p in sorted(PKG.rglob("*.py")) if "__pycache__" not in p.parts}
 
 
 def test_X01_no_data_access_the_package_imports_no_network_broker_market_intel_execution_autorun_or_research_gate_module():

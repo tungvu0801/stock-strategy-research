@@ -13,6 +13,14 @@ natural key, its content hash and where it was seen: fetch, file and body sha256
 (key, fetch, file, retrieved_at, content); builds select over them. build_selections holds each build's provenance digest, written in the
 build's transaction. build_outputs records every bundle and app-index write, WRITTEN or REFUSED with its reason. An existing store whose
 header carries another schema version (a version 1 store) is refused from its header, before anything is opened or written.
+
+HDR-4c-A (r4 R4-2, r5 R5-3): a store created with a pinned boundary is BOUNDED. In the creation transaction only it gets the table store_boundary
+(one row: boundary_id, boundary_sha256) and ingest_run_boundaries (run_id -> boundary_sha256), with triggers: a second store_boundary row, any
+update or delete of either table, and an observation whose ingest run does not carry the store's boundary_sha256 are refused. Neither table
+is in ALL_TABLES or PRIMARY_KEYS, so Store.insert cannot name them; SCHEMA_VERSION is unchanged and an unbounded store (every HDR-4a/4b use) is
+unchanged. A bounded store is recognised by the table's presence (bounded_sha256). The residual, named: a session of the same account can drop
+the triggers through Store.connection or any SQLite client; builds (BUILD_UNBOUNDED_STORE, BUILD_UNBOUNDED_OBSERVATION) and the HISTORICAL
+writer still refuse what they find.
 """
 from __future__ import annotations
 
@@ -75,6 +83,22 @@ _SCHEMA = (
 )
 
 
+def _bounded_schema(boundary_id: str, boundary_sha256: str) -> List[tuple]:
+    """HDR-4c-A: the bounded store's tables, its one row and its triggers, as (statement, parameters), in creation order."""
+    run_check = ("SELECT RAISE(ABORT, 'BOUNDARY_RUN_MISMATCH: the observation''s ingest run does not carry the store''s boundary') "
+                 "WHERE (SELECT boundary_sha256 FROM ingest_run_boundaries WHERE run_id = NEW.run_id) IS NOT (SELECT boundary_sha256 FROM store_boundary)")
+    out = [("CREATE TABLE store_boundary (boundary_id TEXT NOT NULL, boundary_sha256 TEXT NOT NULL)", ()),
+           ("CREATE TABLE ingest_run_boundaries (run_id TEXT NOT NULL UNIQUE, boundary_sha256 TEXT NOT NULL)", ()),
+           ("INSERT INTO store_boundary (boundary_id, boundary_sha256) VALUES (?, ?)", (boundary_id, boundary_sha256)),
+           ("CREATE TRIGGER store_boundary_single BEFORE INSERT ON store_boundary BEGIN "
+            "SELECT RAISE(ABORT, 'store_boundary holds one row, written at creation'); END", ())]
+    for table in ("store_boundary", "ingest_run_boundaries"):
+        out += [(s, ()) for s in _append_only(table)]
+    for table in ("bar_observations", "event_observations"):
+        out.append((f"CREATE TRIGGER {table}_boundary_run BEFORE INSERT ON {table} BEGIN {run_check}; END", ()))
+    return out
+
+
 def _append_only(table: str) -> List[str]:
     return [f"CREATE TRIGGER {table}_no_update BEFORE UPDATE ON {table} BEGIN SELECT RAISE(ABORT, '{table} rows are append-only'); END",
             f"CREATE TRIGGER {table}_no_delete BEFORE DELETE ON {table} BEGIN SELECT RAISE(ABORT, '{table} rows are append-only'); END"]
@@ -103,8 +127,14 @@ class Store:
     """The store at `path`: created with its schema and triggers when the file does not exist; otherwise its header must carry the id and
     the schema version."""
 
-    def __init__(self, path):
+    def __init__(self, path, *, boundary=None, boundary_sha256=None):
         self.path = Path(path)
+        bound = None
+        if boundary is not None:                                    # HDR-4c-A: a bounded store is created only with a verified boundary
+            from history_store.boundary import load
+            if self.path.exists():
+                raise StoreRefused(f"{self.path} exists: a boundary is given only when a store is created")
+            bound = load(boundary, boundary_sha256)
         if self.path.exists():
             if not self.path.is_file():
                 raise StoreRefused(f"{self.path} is not a file")
@@ -127,6 +157,23 @@ class Store:
             for table in ALL_TABLES:
                 for stmt in _append_only(table):
                     c.execute(stmt)
+            if bound is not None:
+                for stmt, params in _bounded_schema(bound.boundary_id, bound.sha256):
+                    c.execute(stmt, params)
+
+    @property
+    def bounded_sha256(self):
+        """The boundary sha256 of a bounded store, or None (HDR-4c-A)."""
+        if self._conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'store_boundary'").fetchone() is None:
+            return None
+        rows = self._conn.execute("SELECT boundary_sha256 FROM store_boundary").fetchall()
+        return rows[0][0] if len(rows) == 1 else None
+
+    def run_boundaries(self) -> Dict[str, str]:
+        """{run_id: boundary_sha256} of a bounded store's ingest runs ({} for an unbounded store)."""
+        if self._conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'ingest_run_boundaries'").fetchone() is None:
+            return {}
+        return {r[0]: r[1] for r in self._conn.execute("SELECT run_id, boundary_sha256 FROM ingest_run_boundaries")}
 
     def _connect(self) -> sqlite3.Connection:
         conn = sqlite3.connect(str(self.path), isolation_level=None)

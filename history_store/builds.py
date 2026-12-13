@@ -29,6 +29,7 @@ from dataclasses import dataclass
 from typing import Dict, List, Optional, Tuple
 
 from history_store import VERSION
+from history_store import boundary as BD
 from history_store import validate as V
 from history_store.archive import utc_text
 from history_store.calendar_port import guard
@@ -122,12 +123,43 @@ def current(store: Store) -> Optional[dict]:
     return rows[-1] if rows else None
 
 
-def _assemble(store: Store, t: str, cal) -> tuple:
+def build_boundary(store: Store, boundary, boundary_sha256) -> Optional[str]:
+    """HDR-4c-A (r3 R3-1.2, r4 R4-2): the boundary sha256 a build of `store` binds, or None for an unbounded store built without one. A bounded
+    store needs its boundary (BOUNDARY_REQUIRED); a boundary over a store not bounded by it is BUILD_UNBOUNDED_STORE."""
+    bounded = store.bounded_sha256
+    if boundary is None:
+        if bounded is not None:
+            raise BD.BoundaryRefused(BD.BOUNDARY_REQUIRED, "the store is bounded: a build takes its boundary")
+        return None
+    b = BD.load(boundary, boundary_sha256)
+    if bounded != b.sha256:
+        raise BD.BoundaryRefused(BD.BUILD_UNBOUNDED_STORE, "the store's store_boundary row is absent or another boundary's")
+    return b.sha256
+
+
+def _bounded_observations(store: Store, table: str, bsha: str, t: str, cal) -> List[dict]:
+    """A bounded build's observations: every one must come from a run that carries the boundary (BUILD_UNBOUNDED_OBSERVATION); a bar whose
+    session closes after the cut-off is not known at it and is left out (V07, look-ahead)."""
+    runs = store.run_boundaries()
+    rows = store.rows(table)
+    bad = sorted({o["run_id"] for o in rows if runs.get(o["run_id"]) != bsha})
+    if bad:
+        raise BD.BoundaryRefused(BD.BUILD_UNBOUNDED_OBSERVATION, f"{table}: runs without the boundary {bad[:3]}")
+    if table == "bar_observations":
+        rows = [o for o in rows if utc_text(cal.close_utc(o["session"])) <= t]
+    return rows
+
+
+def _assemble(store: Store, t: str, cal, bsha: Optional[str] = None) -> tuple:
     """(anchors, selected bars, selected events, the validation record, selection_sha256) as known at `t`."""
     bar_content = {(tuple(r[k] for k in BAR_KEY), r["content_sha256"]): r for r in store.rows("bars")}
     event_content = {(tuple(r[k] for k in EVENT_KEY), r["content_sha256"]): r for r in store.rows("events")}
-    bar_sel, bar_dups = select(store.rows("bar_observations"), BAR_KEY, t)
-    event_sel, event_dups = select(store.rows("event_observations"), EVENT_KEY, t)
+    if bsha is None:
+        bar_obs, event_obs = store.rows("bar_observations"), store.rows("event_observations")
+    else:
+        bar_obs, event_obs = (_bounded_observations(store, tb, bsha, t, cal) for tb in ("bar_observations", "event_observations"))
+    bar_sel, bar_dups = select(bar_obs, BAR_KEY, t)
+    event_sel, event_dups = select(event_obs, EVENT_KEY, t)
     bars = [{**{k: bar_content[(key, sha)][k] for k in BAR_KEY + BAR_VALUES}, "content_sha256": sha, "provenance": {k: o[k] for k in PROVENANCE}}
             for key, sha, o in bar_sel]
     events = []
@@ -145,14 +177,17 @@ def _assemble(store: Store, t: str, cal) -> tuple:
     return anchors, bars, events, record, digest
 
 
-def build(store: Store, *, cutoff, calendar, recorded_at) -> Build:
-    """Build as known at `cutoff` with the injected `calendar`; record it (PUBLISHED or REFUSED) at `recorded_at` and return it."""
+def build(store: Store, *, cutoff, calendar, recorded_at, boundary=None, boundary_sha256=None) -> Build:
+    """Build as known at `cutoff` with the injected `calendar`; record it (PUBLISHED or REFUSED) at `recorded_at` and return it. HDR-4c-A: a
+    bounded store's build takes its boundary (build_boundary) and binds its sha256 into the build hash."""
+    bsha = build_boundary(store, boundary, boundary_sha256)
     cal = guard(calendar)
     t, at = utc_text(cutoff), utc_text(recorded_at)
-    anchors, _bars, _events, record, digest = _assemble(store, t, cal)
+    anchors, _bars, _events, record, digest = _assemble(store, t, cal, bsha)
     content = sha256_of(record)
-    build_hash = sha256_of({"builder_version": VERSION, "anchors": anchors, "cutoff": t,
-                            "calendar": {"version": cal.version, "sha256": cal.sha256}, "content_sha256": content})
+    inputs = {"builder_version": VERSION, "anchors": anchors, "cutoff": t, "calendar": {"version": cal.version, "sha256": cal.sha256},
+              "content_sha256": content}
+    build_hash = sha256_of(inputs if bsha is None else {**inputs, "boundary_sha256": bsha})
     status = PUBLISHED if record["status"] != V.BLOCK else REFUSED
     previous = current(store)
     previous_hash = previous["build_hash"] if previous else None
@@ -181,7 +216,7 @@ def bound_selection(store: Store, build_hash: str, calendar) -> Selection:
         _require(row["builder_version"] == VERSION, "BUILDER_VERSION")
         cal = guard(calendar)
         _require((cal.version, cal.sha256) == (row["calendar_version"], row["calendar_sha256"]), "CALENDAR")
-        _anchors, bars, events, record, digest = _assemble(store, row["cutoff"], cal)
+        _anchors, bars, events, record, digest = _assemble(store, row["cutoff"], cal, store.bounded_sha256)   # HDR-4c-A: a bounded store's
         _require(sha256_of(record) == row["content_sha256"], "RECORD")
         stored = {s["build_seq"]: s["selection_sha256"] for s in store.rows("build_selections", "WHERE build_hash = ?", (build_hash,))}
         digests = [stored.get(r["build_seq"]) for r in rows]
