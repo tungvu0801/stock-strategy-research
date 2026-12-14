@@ -6,7 +6,9 @@ of Train 3. BASE_T3 is main ff2693cf (Train 2 merged); Train 2 is the stage dire
          history_store modules; the one .github file is the CI manifest; SEMANTIC_T3, INSTRUMENTATION_T3 and NEW_LEDGER_T3 are empty
   F02T3  scanner_feed/feed.py changes only by the two inserted PROD-01 lines; every other line is BASE_T3's
   F03T3  the moved I1 pins equal the HDR-D-5 values of TRAIN3_TASK.md section 5.1, and the files they pin
-  F07T3  the CI manifest gains exactly the seven Train 3 test files in core after test_t2_watchlist_view.py; the live count holds
+  F07T3  the CI manifest gains exactly the seven Train 3 test files in core after test_t2_watchlist_view.py, at the two fixed commits BASE_T3 and
+         T3_COMMIT (CI-1); the live count holds
+  F07C1  CI-1: the live CI manifest is Train 3's with exactly test_wave2_prb_sessions.py moved from execution to the end of account; its ledger hash
   F08T3  every in-place edit of an older test file is undone exactly; every changed older test definition is declared with its reason
   F12T3  the ledger changes only the Train 3 block, its two helpers, the docstring's set list, the moved I1 pins and the re-hashed entries
   X01T3  the isolation check X01 of the stopped HDR4C stage test (HDR-4c-A r3 R3-6.1), recursive over history_store/**/*.py: HDR-4a's ALLOWED plus os,
@@ -30,6 +32,8 @@ import test_recovery_freeze as TR  # noqa: E402
 
 SCRATCH = ("scratchpad/", "runtime/", "data/market_intel", "logs/", "browser_tests/artifacts/")
 CI = ".github/ci/pytest_groups.json"
+T3_COMMIT = "0a64174870f1b412a1af8e247f86ee9064825222"                                        # Train 3 as merged (PR #76)
+MOVED_CI1 = "test_wave2_prb_sessions.py"                                                       # CI-1: the one module that changes its CI group
 FEED = "scanner_feed/feed.py"
 PROD_HDR_T3 = {"history_store/__init__.py", "history_store/builds.py", "history_store/bundle.py", "history_store/contract_form.py", "history_store/ingest.py",
                "history_store/store.py", "research_gate/admit.py", "research_gate/bridge.py", "research_gate/synthetic_allowlist.py"}
@@ -108,7 +112,7 @@ def test_F03T3_the_moved_i1_pins_equal_the_hdr_d5_values():
 
 # ============================================================================================================ F07T3
 def test_F07T3_the_ci_manifest_gains_exactly_the_seven_train_3_files_in_core_and_the_live_count_holds():
-    doc, base_doc = json.loads(now_text(CI)), json.loads(at_base(CI))
+    doc, base_doc = json.loads(TR.at(T3_COMMIT, CI)), json.loads(at_base(CI))
     groups, base_groups = doc["groups"], base_doc["groups"]
     assert doc["_doc"] == base_doc["_doc"] and set(groups) == set(base_groups)
     assert {g: v for g, v in groups.items() if g != "core"} == {g: v for g, v in base_groups.items() if g != "core"}
@@ -116,10 +120,25 @@ def test_F07T3_the_ci_manifest_gains_exactly_the_seven_train_3_files_in_core_and
     assert base_groups["core"]["files"][i] == "test_trader_view_55.py"
     assert groups["core"] == {**base_groups["core"], "files": base_groups["core"]["files"][:i] + T3_TESTS + base_groups["core"]["files"][i:]}
     assert T3_TESTS == sorted(T3_TESTS) == sorted(p.split("/")[-1] for p in FL.NEW_T3 if p.startswith("tests/test_"))
-    assert FL.LEDGER[CI] == FL.sha(now_text(CI))
+    assert FL.ledger_at(T3_COMMIT)[CI] == FL.sha(TR.at(T3_COMMIT, CI))
     h = TI._ci_helper()
     total = sum(len(v["files"]) for v in h.load().values())
     assert h.problems(h.load()) == [] and total == sum(len(v["files"]) for v in base_groups.values()) + 7 == len(h.discovered())
+
+
+def test_F07C1_exactly_one_module_moves_from_execution_to_account_and_nothing_else_in_the_ci_list():
+    assert _git("merge-base", "--is-ancestor", FL.BASE_T3, T3_COMMIT) == ""
+    doc, old_doc = json.loads(now_text(CI)), json.loads(TR.at(T3_COMMIT, CI))
+    groups, old = doc["groups"], old_doc["groups"]
+    assert {k: v for k, v in doc.items() if k != "groups"} == {k: v for k, v in old_doc.items() if k != "groups"}
+    assert list(groups) == list(old) and len(groups) == 8
+    assert {g: v for g, v in groups.items() if g not in ("execution", "account")} == {g: v for g, v in old.items() if g not in ("execution", "account")}
+    assert old["execution"]["files"].count(MOVED_CI1) == 1 and MOVED_CI1 not in old["account"]["files"]
+    assert groups["execution"] == {**old["execution"], "files": [f for f in old["execution"]["files"] if f != MOVED_CI1]}
+    assert groups["account"] == {**old["account"], "files": old["account"]["files"] + [MOVED_CI1]}
+    assert FL.LEDGER[CI] == FL.sha(now_text(CI))
+    h = TI._ci_helper()
+    assert h.problems(h.load()) == []
 
 
 # ============================================================================================================ F08T3

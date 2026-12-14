@@ -6250,7 +6250,7 @@ SEMANTIC_TESTS_T3 = {                                                           
 }
 
 LEDGER = {
-    ".github/ci/pytest_groups.json": "b7f29aa76f780ac64af97d3aeddb3bcfd9672039be6966e51b878426d8d84148",
+    ".github/ci/pytest_groups.json": "56ed8a86b879534dcde1a2bf0e5de16e75837b490a051d19c2eb5ab0595c8cf1",
     ".gitignore": "d98fa877f978452439453e434c70117f472256f0da4b4f12cbe79042458ce909",
     "DESIGN_591_EXECUTION_SAFETY.md": "b17c5ce1348305cb6a72fff29c4960aa0b864ec94523d655a1592acc3ac8fcf6",
     "README.md": "9e5c442c1871f41010dfdb379e3eb90c9a34be1470316fc7d9a2f3d95101a562",
